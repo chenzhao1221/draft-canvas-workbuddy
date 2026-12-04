@@ -36,6 +36,8 @@ export interface DraftState {
   /** Title of the latest version that has one. */
   title?: string;
   lang: string;
+  /** View type of the latest version, for example `shot-list`. */
+  type?: string;
   /** Committed versions, `n = index + 1`. Empty for a draft that exists only as a streaming preview. */
   versions: DraftVersion[];
   workingCopy?: WorkingCopy;

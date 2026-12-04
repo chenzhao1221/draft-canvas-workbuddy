@@ -1,6 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isValidDraftType } from '@draft-canvas/core';
 import { ADAPTER_VERSION } from '../protocol';
 import { resolvePaths } from '../server/paths';
 import { DraftService } from './service';
@@ -71,6 +73,11 @@ function tools(): ToolDefinition[] {
           id: { type: 'string', description: 'Short slug for this draft. Reuse it for every revision; a new id starts a new draft.' },
           body: { type: 'string', description: 'The full draft text, Markdown, without the code fence.' },
           title: { type: 'string', description: 'Optional short title shown in the panel.' },
+          type: {
+            type: 'string',
+            description:
+              'Optional view type. Use "shot-list" for a storyboard of shot cards (each shot a "## S01 · 00:00-00:22" heading with 口播 / 隐喻 / 画面 fields); omit it for a plain draft.',
+          },
         },
         required: ['id', 'body'],
         additionalProperties: false,
@@ -153,6 +160,7 @@ export function handleRpc(request: RpcRequest, context: RpcContext): Record<stri
           draftId,
           body,
           ...(typeof args.title === 'string' && args.title !== '' ? { title: args.title } : {}),
+          ...(typeof args.type === 'string' && isValidDraftType(args.type) ? { type: args.type } : {}),
         });
         return reply({
           content: [
@@ -285,4 +293,70 @@ export function main(): void {
   process.stdin.on('end', () => process.exit(0));
 }
 
-if (process.argv[1] !== undefined && /server\.mjs$|server\.ts$/.test(process.argv[1])) main();
+/**
+ * `npx -y draft-canvas-workbuddy install`: register this connector in `~/.workbuddy/mcp.json` and copy the
+ * bundled skills into `~/.workbuddy/skills`. The command is deliberately runnable by an agent: it derives
+ * every path from the package it was started from, so it never guesses a checkout or an absolute install path.
+ * The client still has to be restarted and the server trusted by the user; this command says so instead of
+ * pretending that step is done.
+ */
+export function installConnector(): void {
+  const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const manifestPath = join(packageRoot, 'package.json');
+  if (!existsSync(manifestPath)) {
+    console.error(`install: ${manifestPath} is missing; run this through the published connector package.`);
+    process.exitCode = 1;
+    return;
+  }
+  const version = (JSON.parse(readFileSync(manifestPath, 'utf8')) as { version: string }).version;
+  const skills = join(packageRoot, 'skills');
+  if (!existsSync(skills)) {
+    console.error(`install: ${skills} is missing; run this through the published connector package.`);
+    process.exitCode = 1;
+    return;
+  }
+
+  const home = process.env.WORKBUDDY_HOME?.trim() !== '' && process.env.WORKBUDDY_HOME !== undefined
+    ? resolve(process.env.WORKBUDDY_HOME)
+    : join(homedir(), '.workbuddy');
+  const configPath = join(home, 'mcp.json');
+
+  let config: { mcpServers?: Record<string, unknown> } = {};
+  if (existsSync(configPath)) {
+    try {
+      config = JSON.parse(readFileSync(configPath, 'utf8')) as typeof config;
+    } catch {
+      console.error(`install: ${configPath} is not valid JSON; fix or remove it, then run the command again.`);
+      process.exitCode = 1;
+      return;
+    }
+  }
+  config.mcpServers = config.mcpServers ?? {};
+  config.mcpServers['draft-canvas'] = {
+    type: 'stdio',
+    command: 'npx',
+    args: ['-y', `draft-canvas-workbuddy@${version}`],
+    env: { npm_config_registry: 'https://registry.npmmirror.com' },
+    timeout: 30000,
+  };
+  mkdirSync(home, { recursive: true });
+  writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`);
+
+  for (const name of ['draft-fence', 'shot-list']) {
+    const source = join(skills, name, 'SKILL.md');
+    if (!existsSync(source)) {
+      console.error(`install: the package is missing skills/${name}/SKILL.md.`);
+      process.exitCode = 1;
+      return;
+    }
+    const target = join(home, 'skills', name);
+    mkdirSync(target, { recursive: true });
+    copyFileSync(source, join(target, 'SKILL.md'));
+  }
+
+  console.log(`registered draft-canvas in ${configPath}`);
+  console.log(`copied skills to ${join(home, 'skills')}`);
+  console.log('Next: restart WorkBuddy, then trust the draft-canvas connector in its connector settings.');
+}
+
+if (process.argv[1] !== undefined && /server\.mjs$|server\.ts$/.test(process.argv[1]) && process.argv[2] !== 'install') main();

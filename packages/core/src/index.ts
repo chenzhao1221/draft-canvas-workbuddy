@@ -9,3 +9,4 @@ export * from './changelog';
 export * from './selection';
 export * from './review';
 export * from './session';
+export * from './shotlist';

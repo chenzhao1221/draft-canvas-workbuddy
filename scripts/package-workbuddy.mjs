@@ -79,7 +79,7 @@ function isLocalPath(value) {
  */
 function buildConnector() {
   rmSync(CONNECTOR_OUT, { recursive: true, force: true });
-  for (const dir of ['bin', 'mcp', 'panel', join('skills', 'draft-fence')]) {
+  for (const dir of ['bin', 'mcp', 'panel', join('skills', 'draft-fence'), join('skills', 'shot-list')]) {
     mkdirSync(join(CONNECTOR_OUT, dir), { recursive: true });
   }
 
@@ -87,6 +87,7 @@ function buildConnector() {
   cpSync(join(OUT, 'panel', 'widget.html'), join(CONNECTOR_OUT, 'panel', 'widget.html'));
   // Same file the host installs into ~/.workbuddy/skills. Not rewritten: one skill, one source.
   cpSync(join(HOST, 'skill', 'draft-fence-app.md'), join(CONNECTOR_OUT, 'skills', 'draft-fence', 'SKILL.md'));
+  cpSync(join(HOST, 'skill', 'shot-list.md'), join(CONNECTOR_OUT, 'skills', 'shot-list', 'SKILL.md'));
   for (const name of ['connector-meta.json', 'mcp.json', 'icon.svg', 'README.md']) {
     cpSync(join(CONNECTOR_TEMPLATE, name), join(CONNECTOR_OUT, name));
   }
@@ -97,7 +98,7 @@ function buildConnector() {
   // explicitly so the package keeps working no matter what path the launcher hands to Node.
   writeFileSync(
     join(CONNECTOR_OUT, 'bin', 'draft-canvas.mjs'),
-    "#!/usr/bin/env node\nimport { main } from '../mcp/server.mjs';\n\nmain();\n",
+    "#!/usr/bin/env node\nimport { installConnector, main } from '../mcp/server.mjs';\n\nif (process.argv[2] === 'install') installConnector();\nelse main();\n",
     'utf8',
   );
 
@@ -176,6 +177,14 @@ function checkConnector() {
     const text = readFileSync(skill, 'utf8');
     if (!text.startsWith('---\n') || !/^name:\s*draft-fence$/m.test(text) || !/^description:\s*\S/m.test(text)) {
       problems.push('skills/draft-fence/SKILL.md: front matter needs name and description');
+    }
+  }
+  const shotListSkill = join(CONNECTOR_OUT, 'skills', 'shot-list', 'SKILL.md');
+  if (!existsSync(shotListSkill)) problems.push('missing skills/shot-list/SKILL.md');
+  else {
+    const text = readFileSync(shotListSkill, 'utf8');
+    if (!text.startsWith('---\n') || !/^name:\s*shot-list$/m.test(text) || !/^description:\s*\S/m.test(text)) {
+      problems.push('skills/shot-list/SKILL.md: front matter needs name and description');
     }
   }
   for (const file of ['icon.svg', 'bin/draft-canvas.mjs', 'mcp/server.mjs', 'panel/widget.html']) {
@@ -294,6 +303,7 @@ async function main() {
   cpSync(join(HOST, 'hooks', 'draft-canvas-hook.mjs'), join(OUT, 'hooks', 'draft-canvas-hook.mjs'));
   cpSync(join(HOST, 'skill', 'draft-fence.md'), join(OUT, 'skill', 'draft-fence.md'));
   cpSync(join(HOST, 'skill', 'draft-fence-app.md'), join(OUT, 'skill', 'draft-fence-app.md'));
+  cpSync(join(HOST, 'skill', 'shot-list.md'), join(OUT, 'skill', 'shot-list.md'));
   writeFileSync(
     join(OUT, 'package.json'),
     `${JSON.stringify(

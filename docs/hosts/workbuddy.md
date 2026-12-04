@@ -1,6 +1,7 @@
 # WorkBuddy 宿主：实测事实与假设
 
-适用版本：0.1.0（WorkBuddy 桌面版 + CodeBuddy Code CLI 同一套运行时，实测于 2026-11-19，Windows）。
+适用版本：0.1.20（WorkBuddy 桌面版 + CodeBuddy Code CLI 同一套运行时；宿主事实实测于 2026-11-19，Windows）。
+0.1.20 起面板支持分镜卡片（`type="shot-list"`）、主题与声音偏好，连接器包自带 `draft-fence` 和 `shot-list` 两个技能。
 本文回答 `PROJECT.md` 第 6 节的七个问题，并记录两个移植时绕不开的发现。移植步骤见 `PROJECT.md` 第 10 节。
 
 安装与使用：见 `TUTORIAL.md`「WorkBuddy 版」一节。

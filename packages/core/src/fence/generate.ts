@@ -26,13 +26,13 @@ function formatFence(kind: FenceKind, attrs: AttrInput, rawBody: string): string
   return body === '' ? `${head}\n${ticks}` : `${head}\n${body}\n${ticks}`;
 }
 
-export type DraftFenceInput = Pick<DraftFence, 'id' | 'body'> & Partial<Pick<DraftFence, 'rev' | 'title' | 'lang'>>;
+export type DraftFenceInput = Pick<DraftFence, 'id' | 'body'> & Partial<Pick<DraftFence, 'rev' | 'title' | 'lang' | 'type'>>;
 
-/** A `draft` fence (written by the assistant; the plugin only generates it for tests and docs). */
+/** A `draft` fence for an assistant message or a host's version record. */
 export function formatDraftFence(draft: DraftFenceInput): string {
   return formatFence(
     'draft',
-    { id: draft.id, rev: draft.rev, title: draft.title, lang: draft.lang ?? 'markdown' },
+    { id: draft.id, rev: draft.rev, title: draft.title, lang: draft.lang ?? 'markdown', type: draft.type },
     draft.body,
   );
 }

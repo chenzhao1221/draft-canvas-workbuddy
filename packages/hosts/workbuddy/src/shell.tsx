@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
-import { DARK_THEME_VARIABLES, DraftCanvasPanel, type Locale, type TextStyle } from '@draft-canvas/ui';
+import { DARK_THEME_VARIABLES, DraftCanvasPanel, type Locale, type TextStyle, type ThemePreset } from '@draft-canvas/ui';
 import type { HostAdapter } from '@draft-canvas/core';
 import {
   readStoredDismissedBanners,
   readStoredLocale,
+  readStoredSound,
   readStoredTextStyle,
+  readStoredTheme,
   writeStoredDismissedBanners,
   writeStoredLocale,
+  writeStoredSound,
   writeStoredTextStyle,
+  writeStoredTheme,
 } from './prefs';
 
 /**
@@ -37,6 +41,8 @@ export function PanelShell(props: PanelShellProps): ReactElement {
   const storedLocale = useMemo(() => readStoredLocale(), []);
   const storedTextStyle = useMemo(() => readStoredTextStyle(), []);
   const storedDismissedBanners = useMemo(() => readStoredDismissedBanners(), []);
+  const storedTheme = useMemo(() => readStoredTheme(), []);
+  const storedSound = useMemo(() => readStoredSound(), []);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -59,6 +65,10 @@ export function PanelShell(props: PanelShellProps): ReactElement {
         {...(props.refreshIntervalMs !== undefined ? { refreshIntervalMs: props.refreshIntervalMs } : {})}
         storedDismissedBanners={storedDismissedBanners}
         onDismissedBannersChange={(json: string) => writeStoredDismissedBanners(json)}
+        storedTheme={storedTheme}
+        onThemeChange={(theme: ThemePreset) => writeStoredTheme(theme)}
+        storedSound={storedSound}
+        onSoundChange={(enabled: boolean) => writeStoredSound(enabled)}
         diagnostics={props.diagnostics}
         {...(props.headerActions !== undefined ? { headerActions: props.headerActions } : {})}
         {...(props.dark === true ? { cssVariables: DARK_THEME_VARIABLES } : {})}

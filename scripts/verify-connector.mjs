@@ -145,8 +145,41 @@ function main() {
   check('bin exists in the tarball', existsSync(binPath), relative(packageDir, binPath));
   check('widget is inlined in the tarball', existsSync(join(packageDir, 'panel', 'widget.html')) && statSync(join(packageDir, 'panel', 'widget.html')).size > 100_000);
   check('tarball ships the skill', existsSync(join(packageDir, 'skills', 'draft-fence', 'SKILL.md')));
+  check('tarball ships the shot-list skill', existsSync(join(packageDir, 'skills', 'shot-list', 'SKILL.md')));
   check('tarball ships connector-meta.json and mcp.json', existsSync(join(packageDir, 'connector-meta.json')) && existsSync(join(packageDir, 'mcp.json')));
   check('tarball ships no node_modules', !existsSync(join(packageDir, 'node_modules')));
+
+  const expectedVersion = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
+  check('tarball version is the repo version', manifest.version === expectedVersion, `${manifest.version} vs ${expectedVersion}`);
+  const widgetHtml = readFileSync(join(packageDir, 'panel', 'widget.html'), 'utf8');
+  check('panel bundle contains the shot-list view', widgetHtml.includes('shot-list'));
+
+  console.log('\n--- install command ---');
+  const fakeHome = join(temp, 'workbuddy-home');
+  const installed = spawnSync(process.execPath, [binPath, 'install'], {
+    cwd: temp,
+    encoding: 'utf8',
+    windowsHide: true,
+    env: { ...process.env, WORKBUDDY_HOME: fakeHome },
+  });
+  check('install exits 0', installed.status === 0, installed.stderr.trim().split('\n')[0] ?? '');
+  let installedConfig;
+  try {
+    installedConfig = JSON.parse(readFileSync(join(fakeHome, 'mcp.json'), 'utf8'));
+  } catch {
+    installedConfig = undefined;
+  }
+  const installedServer = installedConfig?.mcpServers?.['draft-canvas'];
+  check('install writes the draft-canvas server', installedServer?.command === 'npx');
+  check(
+    'install pins the published version',
+    JSON.stringify(installedServer?.args) === JSON.stringify(['-y', `draft-canvas-workbuddy@${expectedVersion}`]),
+    JSON.stringify(installedServer?.args),
+  );
+  check(
+    'install copies both skills',
+    existsSync(join(fakeHome, 'skills', 'draft-fence', 'SKILL.md')) && existsSync(join(fakeHome, 'skills', 'shot-list', 'SKILL.md')),
+  );
 
   console.log('\n--- launch (MCP over stdio) ---');
   const stateDir = join(temp, 'state');

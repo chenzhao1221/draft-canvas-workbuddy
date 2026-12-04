@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react';
 import type { Hunk, HunkDecision, ReviewState } from '@draft-canvas/core';
 import { useI18n } from './i18n';
-import { styles } from './styles';
+import { IconCheck, IconClose } from './icons';
+import { color, styles } from './styles';
 
 export interface ReviewViewProps {
   review: ReviewState;
@@ -16,7 +17,11 @@ function Lines({ text, kind }: { text: string; kind: 'add' | 'del' }): ReactElem
   const label = kind === 'add' ? t('review.agentVersion') : t('review.yourText');
   return (
     <pre
-      style={{ ...styles.pre, ...(kind === 'add' ? styles.preAdd : styles.preDel) }}
+      style={{
+        ...styles.pre,
+        ...(kind === 'add' ? styles.preAdd : styles.preDel),
+        borderLeft: `3px solid ${kind === 'add' ? color.success : color.danger}`,
+      }}
       aria-label={label}
     >
       {text === '' ? t('review.emptyLine') : text}
@@ -39,26 +44,48 @@ function HunkRow({
   const accepted = decision === 'accept';
   const rejected = decision === 'reject';
   return (
-    <li style={styles.hunk} data-testid="review-hunk">
-      <div style={styles.hunkBar}>
-        <span style={styles.muted}>
+    <li className="dc-hunk" data-testid="review-hunk">
+      <div className="dc-hunk-bar">
+        <span style={{ ...styles.muted, fontSize: 12, fontVariantNumeric: 'tabular-nums' }}>
           {t('review.change', { n: hunk.index + 1, total })}
         </span>
         <span style={styles.spacer} />
         <button
           type="button"
-          style={{ ...styles.buttonSmall, ...(rejected ? { borderColor: 'currentColor', fontWeight: 600 } : {}) }}
+          className="dc-btn dc-btn-sm"
+          style={
+            rejected
+              ? {
+                  borderColor: color.dangerBorder,
+                  background: color.dangerBg,
+                  color: color.danger,
+                  fontWeight: 600,
+                }
+              : undefined
+          }
           aria-pressed={rejected}
           onClick={() => onDecision(rejected ? null : 'reject')}
         >
+          <IconClose size={11} />
           {t('review.reject')}
         </button>
         <button
           type="button"
-          style={{ ...styles.buttonSmall, ...(accepted ? { borderColor: 'currentColor', fontWeight: 600 } : {}) }}
+          className="dc-btn dc-btn-sm"
+          style={
+            accepted
+              ? {
+                  borderColor: `color-mix(in srgb, ${color.success} 45%, transparent)`,
+                  background: color.addBg,
+                  color: color.success,
+                  fontWeight: 600,
+                }
+              : undefined
+          }
           aria-pressed={accepted}
           onClick={() => onDecision(accepted ? null : 'accept')}
         >
+          <IconCheck size={11} />
           {t('review.accept')}
         </button>
       </div>
@@ -78,15 +105,15 @@ export function ReviewView({ review, onDecision, onDecideAll, onDone, onCancel }
   const { t, msg } = useI18n();
   const undecided = review.decisions.filter((d) => d === null).length;
   return (
-    <div style={{ ...styles.editorBox, padding: 8, display: 'flex', flexDirection: 'column', gap: 8 }} data-testid="review-view">
+    <div className="dc-review-list" data-testid="review-view">
       <div style={styles.row}>
         <span style={styles.title}>{t('review.title')}</span>
-        <span style={styles.muted}>
+        <span className="dc-badge" style={{ fontVariantNumeric: 'tabular-nums' }}>
           {t('review.toVersion', { label: msg(review.leftLabel), n: review.rightVersion })}
         </span>
       </div>
       {review.hunks.length === 0 ? (
-        <div style={styles.muted}>{t('review.noDiff')}</div>
+        <div style={{ ...styles.muted, padding: '8px 0' }}>{t('review.noDiff')}</div>
       ) : (
         <ul style={styles.list}>
           {review.hunks.map((hunk) => (
@@ -100,19 +127,21 @@ export function ReviewView({ review, onDecision, onDecideAll, onDone, onCancel }
           ))}
         </ul>
       )}
-      <div style={styles.row}>
-        <button type="button" style={styles.button} onClick={() => onDecideAll('reject')}>
+      <div style={{ ...styles.row, paddingTop: 8, borderTop: `1px solid ${color.border}` }}>
+        <button type="button" className="dc-btn dc-btn-sm" onClick={() => onDecideAll('reject')}>
           {t('review.rejectAll')}
         </button>
-        <button type="button" style={styles.button} onClick={() => onDecideAll('accept')}>
+        <button type="button" className="dc-btn dc-btn-sm" onClick={() => onDecideAll('accept')}>
           {t('review.acceptAll')}
         </button>
         <span style={styles.spacer} />
-        {undecided > 0 ? <span style={styles.muted}>{t('review.undecided', { count: undecided })}</span> : null}
-        <button type="button" style={styles.button} onClick={onCancel}>
+        {undecided > 0 ? (
+          <span style={{ ...styles.muted, fontSize: 12 }}>{t('review.undecided', { count: undecided })}</span>
+        ) : null}
+        <button type="button" className="dc-btn dc-btn-sm" onClick={onCancel}>
           {t('review.cancel')}
         </button>
-        <button type="button" style={styles.buttonPrimary} onClick={onDone}>
+        <button type="button" className="dc-btn dc-btn-primary dc-btn-sm" onClick={onDone}>
           {t('review.done')}
         </button>
       </div>

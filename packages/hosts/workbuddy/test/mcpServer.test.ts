@@ -150,6 +150,35 @@ describe('publishing through the tool', () => {
     expect(last?.text).toContain('title="新标题"');
   });
 
+  it('carries the shot-list type into the fence the panel reads', () => {
+    const { call } = setup();
+    call('tools/call', {
+      name: 'draft_canvas_publish',
+      arguments: { id: 'shots', title: '分镜', type: 'shot-list', body: '## S01 · 00:00-00:22\n- 口播：第一句\n' },
+    });
+
+    const history = call('resources/read', { uri: `${HISTORY_PREFIX}${encodeURIComponent('sess-1')}` }) as {
+      result: { contents: { text: string }[] };
+    };
+    const parsed = JSON.parse(history.result.contents[0]?.text ?? '{}') as { messages: { text: string }[] };
+    const last = parsed.messages.at(-1);
+    expect(last?.text).toContain('type="shot-list"');
+  });
+
+  it('ignores a type outside the fence grammar', () => {
+    const { call } = setup();
+    call('tools/call', {
+      name: 'draft_canvas_publish',
+      arguments: { id: 'bad', type: 'Shot List!', body: '普通正文\n' },
+    });
+
+    const history = call('resources/read', { uri: `${HISTORY_PREFIX}${encodeURIComponent('sess-1')}` }) as {
+      result: { contents: { text: string }[] };
+    };
+    const parsed = JSON.parse(history.result.contents[0]?.text ?? '{}') as { messages: { text: string }[] };
+    expect(parsed.messages.at(-1)?.text).not.toContain('type=');
+  });
+
   it('rejects a publish without a body', () => {
     const { call } = setup();
     expect(call('tools/call', { name: 'draft_canvas_publish', arguments: { id: 'note', body: '  ' } })).toMatchObject({

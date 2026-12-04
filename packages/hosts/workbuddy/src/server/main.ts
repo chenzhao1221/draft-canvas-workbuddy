@@ -162,6 +162,7 @@ function install(args: Args): void {
     console.log('already installed, nothing changed.');
   }
   writeSkill(paths, 'draft-fence.md', { draftsDir: join(paths.stateDir, 'drafts', 'current') });
+  installSkillFile(paths, 'shot-list', 'shot-list.md');
 }
 
 /**
@@ -185,6 +186,22 @@ function writeSkill(paths: HostPaths, fileName: string, vars: { draftsDir?: stri
   writeFileSync(target, `${front}${filled}`, 'utf8');
   console.log(`skill    ${target}`);
   if (vars.draftsDir !== undefined) console.log(`drafts   ${vars.draftsDir}  (the skill tells the agent to write drafts here)`);
+}
+
+/**
+ * Installs an extra skill verbatim, front matter included (its `name` is its folder name). Used for
+ * `shot-list`, which must sit next to `draft-fence` for the model to find it by name.
+ */
+function installSkillFile(paths: HostPaths, name: string, fileName: string): void {
+  const source = join(packageRoot(), 'skill', fileName);
+  const target = join(paths.home, 'skills', name, 'SKILL.md');
+  if (!existsSync(source)) {
+    console.error(`skill: ${source} is missing`);
+    return;
+  }
+  ensureDir(dirname(target));
+  writeFileSync(target, readFileSync(source, 'utf8'), 'utf8');
+  console.log(`skill    ${target}`);
 }
 
 function uninstall(args: Args): void {
@@ -235,6 +252,7 @@ function mcpInstall(args: Args): void {
   console.log(`server     ${serverPath}`);
   console.log(`backup     ${existsSync(backup) ? backup : '(no previous file)'}`);
   writeSkill(paths, 'draft-fence-app.md', {});
+  installSkillFile(paths, 'shot-list', 'shot-list.md');
   console.log('');
   console.log('Next:');
   console.log('  1. restart WorkBuddy so it picks up the new MCP server;');

@@ -7,7 +7,7 @@
   "description_en": "Open a draft panel inside the chat, edit what the assistant wrote, and send the changes back with your next message.",
   "source": "draft-canvas",
   "type": "mcp",
-  "version": "0.1.0",
+  "version": "0.1.20",
   "examples_zh": [
     "把这篇文章放进草稿面板，我要边看边改",
     "打开草稿面板，看看上一版的改动",

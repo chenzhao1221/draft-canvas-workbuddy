@@ -1,7 +1,18 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type ReactElement } from 'react';
 import type { DraftComment, DraftSendResult, DraftSessionController, DraftState, NoticeLevel } from '@draft-canvas/core';
 import { useI18n } from './i18n';
-import { bannerStyle, styles } from './styles';
+import {
+  IconCheckList,
+  IconChevronDown,
+  IconChevronUp,
+  IconClose,
+  IconComment,
+  IconDiff,
+  IconSend,
+  IconTrash,
+} from './icons';
+import type { SoundCue } from './sound';
+import { bannerStyle, color, styles } from './styles';
 
 export const LABEL_ADD = 'Add changes to my message';
 export const LABEL_UPDATE = 'Update changes in my message';
@@ -62,11 +73,14 @@ export interface StagingBarProps {
   onRemoveComment: (index: number) => void;
   /** Called after a successful send so the panel can clear the comment list. */
   onSent: () => void;
+  /** Optional sound feedback hook provided by the panel. */
+  onSoundCue?: (cue: SoundCue) => void;
+  directSendLabel?: boolean;
 }
 
 /**
- * The action bar below the editor. ONE button sends the user's edits and comments together
- * (`DraftSessionController.sendAll`): edits as changelogs first, then the comments.
+ * Floating frosted-glass command dock anchored at the bottom of the workspace. ONE primary button
+ * sends edits and comments together (`DraftSessionController.sendAll`).
  */
 export function StagingBar({
   controller,
@@ -77,11 +91,14 @@ export function StagingBar({
   comments,
   onRemoveComment,
   onSent,
+  onSoundCue,
+  directSendLabel,
 }: StagingBarProps): ReactElement {
   const { t, msg } = useI18n();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<DraftSendResult | null>(null);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  const [commentsCollapsed, setCommentsCollapsed] = useState(false);
 
   // A send result no longer describes the state once the user edits again or adds a comment.
   const selectedStatus = selected.status;
@@ -93,6 +110,7 @@ export function StagingBar({
   }, [selectedStatus]);
   useEffect(() => {
     if (comments.length > 0) setResult((current) => (current?.status === 'sent' ? null : current));
+    if (comments.length === 0) setCommentsCollapsed(false);
   }, [comments.length]);
 
   const enabled = canSend(drafts, comments) && !busy;
@@ -124,109 +142,149 @@ export function StagingBar({
       .finally(() => setBusy(false));
   };
 
-  // Ctrl+Enter (Cmd+Enter on a Mac) anywhere in the panel sends, so the hands stay on the keyboard
-  // after editing. The comment box keeps Ctrl+Enter for "add comment", so text fields are skipped.
-  const bar = useRef<HTMLDivElement | null>(null);
+  const onSpotlightMove = (e: PointerEvent<HTMLButtonElement>): void => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+    e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+  };
+
+  const dock = useRef<HTMLDivElement | null>(null);
   const sendRef = useRef(onSend);
   sendRef.current = onSend;
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.defaultPrevented) return;
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      if (target.closest('textarea, input, select') !== null) return;
-      const panel = bar.current?.closest('[data-testid="draft-canvas-panel"]');
-      if (panel === null || panel === undefined || !panel.contains(target)) return;
+      if (!(event.target instanceof Element) || event.target.closest('textarea, input, select') !== null) return;
+      const panel = dock.current?.closest('.dc-root');
+      if (!panel?.contains(event.target)) return;
       event.preventDefault();
       sendRef.current();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
-  /** What the send covers: comments plus drafts with edits that have not reached the agent. */
-  const pendingCount = comments.length + drafts.filter((d) => UNSENT.has(d.status)).length;
+  const editedDrafts = drafts.filter((draft) => UNSENT.has(draft.status));
+  const pendingCount = comments.length + editedDrafts.length;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }} data-testid="staging-bar">
+    <div className="dc-dock-wrap" data-testid="staging-bar" ref={dock}>
       {selected.changelogError !== undefined ? (
-        <div style={bannerStyle('warning')} role="alert">
+        <div className="dc-banner" style={bannerStyle('warning')} role="alert">
           {msg(selected.changelogError.message)}
         </div>
       ) : null}
       {selected.status === 'sent' && !waiting ? (
-        <div style={bannerStyle('info')} role="status">
+        <div className="dc-banner" style={bannerStyle('info')} role="status">
           {t('stage.sent')}
         </div>
       ) : null}
       {waiting ? (
-        <div style={bannerStyle('info')} role="status">
+        <div className="dc-banner" style={bannerStyle('info')} role="status">
           {t('rewrite.waiting')}
+        </div>
+      ) : null}
+      {directSendLabel && editedDrafts.length > 0 ? (
+        <div style={styles.muted}>
+          {t('send.edits', { titles: editedDrafts.map((draft) => labelOf(draft.draftId)).join(', ') })}
         </div>
       ) : null}
 
       {comments.length > 0 ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} data-testid="comment-list">
-          <div style={styles.row}>
-            <span style={styles.sectionTitle}>{t('comment.list', { n: comments.length })}</span>
+        <div className="dc-queue-drawer" data-testid="comment-list">
+          <div
+            className="dc-queue-head"
+            style={commentsCollapsed ? { borderBottom: 'none' } : undefined}
+          >
+            <span style={{ color: color.accent, display: 'inline-flex', alignItems: 'center' }}>
+              <IconComment size={12} />
+            </span>
+            <span>{t('comment.list', { n: comments.length })}</span>
             <span style={styles.spacer} />
             <span style={styles.label}>{t('comment.hint')}</span>
-          </div>
-          {comments.map((comment, index) => (
-            <div
-              key={`${comment.draftId}:${index}`}
-              style={{
-                ...styles.box,
-                ...(result?.commentIndex === index ? { borderColor: 'var(--dc-warning, #A87430)' } : {}),
+            <button
+              type="button"
+              className="dc-btn dc-btn-ghost dc-btn-icon"
+              aria-expanded={!commentsCollapsed}
+              aria-label={commentsCollapsed ? t('comment.expand') : t('comment.collapse')}
+              title={commentsCollapsed ? t('comment.expand') : t('comment.collapse')}
+              onClick={() => {
+                onSoundCue?.('tap');
+                setCommentsCollapsed((c) => !c);
               }}
             >
-              <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                <div style={{ ...styles.quote, flex: 1, minWidth: 0 }}>
-                  {drafts.length > 1 ? <span>{labelOf(comment.draftId)} · </span> : null}
-                  {shorten(comment.quote, 80)}
-                </div>
-                <button
-                  type="button"
-                  style={styles.buttonGhost}
-                  aria-label={t('comment.remove')}
-                  title={t('comment.remove')}
-                  onClick={() => onRemoveComment(index)}
+              {commentsCollapsed ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
+            </button>
+          </div>
+          {!commentsCollapsed ? (
+            <div className="dc-queue-list">
+              {comments.map((comment, index) => (
+                <div
+                  key={`${comment.draftId}:${index}`}
+                  className="dc-queue-item"
+                  style={result?.commentIndex === index ? { background: color.warnBg } : undefined}
                 >
-                  ×
-                </button>
-              </div>
-              <div style={{ fontSize: 14, lineHeight: 1.6, paddingLeft: 4 }}>{comment.instruction}</div>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
+                    <div style={{ ...styles.quote, flex: 1, minWidth: 0 }}>
+                      {drafts.length > 1 ? <span>{labelOf(comment.draftId)} · </span> : null}
+                      {shorten(comment.quote, 80)}
+                    </div>
+                    <button
+                      type="button"
+                      className="dc-btn dc-btn-ghost dc-btn-icon"
+                      aria-label={t('comment.remove')}
+                      title={t('comment.remove')}
+                      onClick={() => onRemoveComment(index)}
+                    >
+                      <IconClose size={12} />
+                    </button>
+                  </div>
+                  <div style={{ fontSize: 13, lineHeight: 1.5, paddingLeft: 4 }}>{comment.instruction}</div>
+                </div>
+              ))}
             </div>
-          ))}
+          ) : null}
         </div>
       ) : null}
 
-      <div style={styles.bottomBar} ref={bar}>
-      {/* Inset from both edges so the two groups sit at about 30% and 70% instead of hugging the
-          corners; `space-between` keeps the send button put even when there are no other buttons. */}
-      <div style={{ ...styles.row, justifyContent: 'space-between', padding: '0 clamp(12px, 22%, 220px)' }}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        {canReview ? (
-          <button type="button" style={styles.button} onClick={() => controller.openReview(selected.draftId)}>
-            {t('stage.review')}
-          </button>
-        ) : null}
+      <div className="dc-dock-pill">
         {hasChanges ? (
-          <button type="button" style={styles.button} onClick={onToggleShowChanges}>
+          <button
+            type="button"
+            className={`dc-btn dc-btn-sm${showingChanges ? ' dc-btn-active' : ''}`}
+            onClick={onToggleShowChanges}
+          >
+            <IconDiff size={12} />
             {showingChanges ? t('stage.hideChanges') : t('stage.showChanges')}
           </button>
         ) : null}
+        {canReview ? (
+          <button type="button" className="dc-btn dc-btn-sm" onClick={() => controller.openReview(selected.draftId)}>
+            <IconCheckList size={12} />
+            {t('stage.review')}
+          </button>
+        ) : null}
+        <span style={styles.spacer} />
         {hasChanges && !confirmingDiscard ? (
-          <button type="button" style={styles.buttonDanger} onClick={() => setConfirmingDiscard(true)}>
+          <button
+            type="button"
+            className="dc-btn dc-btn-danger dc-btn-sm"
+            onClick={() => {
+              onSoundCue?.('tap');
+              setConfirmingDiscard(true);
+            }}
+          >
+            <IconTrash size={12} />
             {t('stage.discard')}
           </button>
         ) : null}
         {hasChanges && confirmingDiscard ? (
           <>
-            <span style={styles.muted}>{t('stage.discardConfirm')}</span>
+            <span style={{ ...styles.muted, fontSize: 11.5 }}>{t('stage.discardConfirm')}</span>
             <button
               type="button"
-              style={styles.buttonDanger}
+              className="dc-btn dc-btn-danger dc-btn-sm"
               onClick={() => {
+                onSoundCue?.('discard');
                 setConfirmingDiscard(false);
                 setResult(null);
                 controller.discardChanges(selected.draftId);
@@ -234,42 +292,38 @@ export function StagingBar({
             >
               {t('stage.discardYes')}
             </button>
-            <button type="button" style={styles.button} onClick={() => setConfirmingDiscard(false)}>
+            <button type="button" className="dc-btn dc-btn-sm" onClick={() => setConfirmingDiscard(false)}>
               {t('stage.keep')}
             </button>
           </>
         ) : null}
-        </span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {!canSend(drafts, comments) && !busy ? (
-            <span style={styles.label} data-testid="send-nothing">
-              {t('send.nothing')}
-            </span>
-          ) : null}
+        {pendingCount === 0 && !busy ? (
+          <span style={styles.label} data-testid="send-nothing">{t('send.nothing')}</span>
+        ) : null}
         <button
           type="button"
-          style={{ ...styles.buttonPrimary, ...(!enabled ? styles.buttonDisabled : {}) }}
+          className="dc-send-btn"
           disabled={!enabled}
           onClick={onSend}
-          title={t('send.shortcut')}
+          onPointerMove={onSpotlightMove}
           data-testid="send-button"
+          title={t('send.shortcut')}
         >
-          {t('send.button')}
-          {pendingCount > 0 ? (
-            <span aria-hidden="true" style={{ opacity: 0.8, fontWeight: 400 }} data-testid="send-count">
-              · {pendingCount}
-            </span>
-          ) : null}
-          </button>
-        </span>
+          <IconSend size={13} />
+          {t(directSendLabel ? 'send.direct' : 'send.button')}
+          {pendingCount > 0 ? <span aria-hidden="true" data-testid="send-count">· {pendingCount}</span> : null}
+        </button>
       </div>
 
       {result !== null ? (
-        <div style={bannerStyle(resultLevel(result))} role={result.status === 'sent' || result.status === 'queued_in_composer' ? 'status' : 'alert'}>
+        <div
+          className="dc-banner"
+          style={bannerStyle(resultLevel(result))}
+          role={result.status === 'sent' || result.status === 'queued_in_composer' ? 'status' : 'alert'}
+        >
           {msg(result.message)}
         </div>
       ) : null}
-      </div>
     </div>
   );
 }

@@ -13,10 +13,10 @@ function Banner({
   action?: { label: string; onClick: () => void };
 }): ReactElement {
   return (
-    <div style={bannerStyle(level)} role={level === 'info' ? 'status' : 'alert'}>
+    <div className="dc-banner" style={bannerStyle(level)} role={level === 'info' ? 'status' : 'alert'}>
       <span style={styles.spacer}>{children}</span>
       {action !== undefined ? (
-        <button type="button" style={styles.buttonSmall} onClick={action.onClick}>
+        <button type="button" className="dc-btn dc-btn-sm" onClick={action.onClick}>
           {action.label}
         </button>
       ) : null}
@@ -122,7 +122,7 @@ export function StatusBanners({
   }
 
   if (items.length === 0) return null;
-  return <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>{items}</div>;
+  return <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{items}</div>;
 }
 
 /** Dismissible notices produced by the controller (storage errors, unfinished drafts, unanswered rewrites…). */
@@ -136,7 +136,7 @@ export function NoticeList({
   const { t, msg } = useI18n();
   if (notices.length === 0) return null;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }} data-testid="notices">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }} data-testid="notices">
       {notices.map((notice) => (
         <Banner
           key={notice.id}

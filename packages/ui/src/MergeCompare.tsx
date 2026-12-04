@@ -15,7 +15,7 @@ export interface MergeCompareProps {
 
 const readOnlyTheme = EditorView.theme({
   '&': { fontSize: 'var(--dc-editor-font-size, 16px)', background: 'transparent', color: 'inherit' },
-  '.cm-content': { lineHeight: '1.7' },
+  '.cm-content': { lineHeight: '1.75', padding: '12px 14px' },
   '.cm-scroller': { fontFamily: 'var(--dc-editor-font, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace)' },
 });
 
@@ -48,11 +48,28 @@ export function MergeCompare({ left, right, leftLabel, rightLabel, lang }: Merge
   }, [left, right, lang]);
 
   return (
-    <div style={{ ...styles.editorBox, display: 'flex', flexDirection: 'column' }} data-testid="merge-compare">
-      <div style={{ ...styles.row, padding: '3px 8px', borderBottom: `1px solid ${color.border}` }}>
-        <span style={styles.muted}>{leftLabel}</span>
-        <span style={styles.muted}>→</span>
-        <span style={styles.muted}>{rightLabel}</span>
+    <div
+      className="dc-manuscript"
+      style={{ maxWidth: 780, display: 'flex', flexDirection: 'column' }}
+      data-testid="merge-compare"
+    >
+      <div
+        style={{
+          ...styles.row,
+          padding: '8px 14px',
+          borderBottom: `1px solid ${color.border}`,
+          background: color.surfaceSubtle,
+          fontSize: 12,
+          fontVariantNumeric: 'tabular-nums',
+        }}
+      >
+        <span className="dc-badge">{leftLabel}</span>
+        <span style={styles.muted} aria-hidden="true">
+          →
+        </span>
+        <span className="dc-badge" style={{ borderColor: color.accent, color: color.accent }}>
+          {rightLabel}
+        </span>
       </div>
       <div ref={host} />
     </div>

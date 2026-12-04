@@ -6,6 +6,8 @@ import { scanFences, type ScannedFence } from './scan';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const DECIMAL = /^[0-9]+$/;
+/** Allowed `type` values on a `draft` fence: lowercase words joined by `-`. Other values are ignored. */
+const TYPE_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 
 /**
  * Id given to a `draft` fence that has no `id` attribute at all. Every id-less
@@ -16,6 +18,11 @@ export const DEFAULT_DRAFT_ID = 'draft-1';
 /** True if `id` satisfies ADAPTER_INTERFACE section 10.2. */
 export function isValidDraftId(id: string | undefined): id is string {
   return id !== undefined && ID_PATTERN.test(id);
+}
+
+/** True if `type` satisfies the draft fence attribute grammar. */
+export function isValidDraftType(type: string | undefined): type is string {
+  return type !== undefined && TYPE_PATTERN.test(type);
 }
 
 /** A decimal integer >= `min` (and a safe integer), or null. */
@@ -60,6 +67,8 @@ export function parseDraftFences(text: string): DraftFence[] {
     if (rev !== undefined) draft.rev = rev;
     const title = fence.attrs['title'];
     if (title !== undefined) draft.title = title;
+    const type = fence.attrs['type'];
+    if (isValidDraftType(type)) draft.type = type;
     out.push(draft);
   }
   return out;

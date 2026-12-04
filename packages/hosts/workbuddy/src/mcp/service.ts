@@ -61,15 +61,17 @@ export class DraftService {
    * Publishes one draft version and returns what the widget should show. The agent calls this
    * instead of writing a fenced block, so the panel *is* the draft in the conversation.
    */
-  publish(input: { draftId: string; body: string; title?: string }): {
+  publish(input: { draftId: string; body: string; title?: string; type?: string }): {
     sessionId: string | null;
     draftId: string;
     versions: number;
     publishedAt: string;
   } {
     this.sink.ensureDir();
-    const header = input.title === undefined || input.title === '' ? '' : `<!-- title: ${input.title} -->
-`;
+    const directives: string[] = [];
+    if (input.title !== undefined && input.title !== '') directives.push(`<!-- title: ${input.title} -->`);
+    if (input.type !== undefined && input.type !== '') directives.push(`<!-- type: ${input.type} -->`);
+    const header = directives.length === 0 ? '' : `${directives.join('\n')}\n`;
     writeFileSync(join(this.sink.currentDir, `${input.draftId}.md`), `${header}${input.body}`, 'utf8');
     const sessionId = this.activeSessionId();
     this.sink.scan(sessionId);

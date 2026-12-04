@@ -7,12 +7,18 @@ export type { DraftSession } from './useDraftSession';
 export { LABEL_ADD, LABEL_ALREADY, LABEL_UPDATE, stageButtonState } from './StagingBar';
 export type { StageButtonState } from './StagingBar';
 export { DEFAULT_LOCALE, createI18n, localeFromTag, parseLocale, resolveLocale } from './i18n';
-export { DARK_THEME_VARIABLES, LIGHT_THEME_VARIABLES } from './styles';
-export { PanelIcon } from './icons';
-export type { PanelIconName } from './icons';
-import { styles as panelStyles } from './styles';
-/** Style of the panel's square icon buttons, so a host's header buttons match the gear. */
-export const iconButtonStyle = panelStyles.iconButton;
+export {
+  BLUE_THEME_VARIABLES,
+  DARK_THEME_VARIABLES,
+  DEFAULT_THEME,
+  LIGHT_THEME_VARIABLES,
+  PAPER_THEME_VARIABLES,
+  THEME_PRESETS,
+  THEME_VARIABLES,
+  inferThemeFromHostVariables,
+  parseThemePreset,
+} from './theme';
+export type { ThemePreset } from './theme';
 export {
   DEFAULT_TEXT_STYLE,
   EDITOR_FONTS,
@@ -25,4 +31,6 @@ export {
   textStyleVariables,
 } from './textStyle';
 export type { EditorFont, TextStyle } from './textStyle';
+export { PanelIcon, iconButtonStyle } from './icons';
+export type { PanelIconName } from './icons';
 export type { I18n, Locale, MessageKey, NavigatorLanguages, ResolveLocaleOptions } from './i18n';

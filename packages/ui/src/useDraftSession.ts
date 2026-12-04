@@ -21,6 +21,7 @@ export function useDraftSession(
   adapter: HostAdapter,
   active: boolean | undefined,
   refreshIntervalMs?: number,
+  saveDebounceMs?: number,
 ): DraftSession {
   const [controller, setController] = useState<DraftSessionController | null>(null);
 
@@ -28,6 +29,7 @@ export function useDraftSession(
     const created = new DraftSessionController({
       adapter,
       ...(refreshIntervalMs !== undefined ? { refreshIntervalMs } : {}),
+      ...(saveDebounceMs !== undefined ? { saveDebounceMs } : {}),
     });
     setController(created);
     void created.start();
@@ -41,7 +43,7 @@ export function useDraftSession(
       setController(null);
       void created.dispose();
     };
-  }, [adapter, refreshIntervalMs]);
+  }, [adapter, refreshIntervalMs, saveDebounceMs]);
 
   useEffect(() => {
     if (controller !== null) void controller.setActive(active);

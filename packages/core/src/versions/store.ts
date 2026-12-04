@@ -105,6 +105,7 @@ export function applyAssistantMessage(store: VersionStore, message: Message): Ap
     };
     if (fence.rev !== undefined) version.revHint = fence.rev;
     if (fence.title !== undefined) version.title = fence.title;
+    if (fence.type !== undefined) version.type = fence.type;
     list.push(version);
     versions.set(fence.id, list);
     committed.push(version);

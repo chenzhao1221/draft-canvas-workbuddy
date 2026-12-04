@@ -1407,6 +1407,7 @@ export class DraftSessionController {
       };
       const title = latestWithTitle?.title ?? preview?.title;
       if (title !== undefined) draft.title = title;
+      if (lastVersion?.type !== undefined) draft.type = lastVersion.type;
       if (state.wc !== undefined) draft.workingCopy = state.wc;
       if (state.current.kind === 'error') draft.changelogError = state.current.error;
       if (state.stale !== null) draft.staleReason = state.stale;

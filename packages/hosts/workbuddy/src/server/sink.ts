@@ -26,6 +26,8 @@ export interface PublishedDraft {
   draftId: string;
   body: string;
   title?: string;
+  /** View type of the draft (`shot-list` shows cards); absent for a plain draft. */
+  type?: string;
   /** ISO 8601, the moment the hub noticed the write. */
   publishedAt: string;
   /** `hashText(body)`: a republished identical body is not a new version. */
@@ -35,11 +37,13 @@ export interface PublishedDraft {
 }
 
 export const TITLE_DIRECTIVE = /^<!--\s*title:\s*(.+?)\s*-->\s*$/i;
+export const TYPE_DIRECTIVE = /^<!--\s*type:\s*([a-z][a-z0-9-]{0,31})\s*-->\s*$/i;
 
 interface HistoryLine {
   draftId: string;
   body: string;
   title?: string;
+  type?: string;
   publishedAt: string;
   hash: string;
   sessionId?: string;
@@ -49,20 +53,37 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Splits an optional `<!-- title: … -->` first line from the body. */
-export function parseSinkFile(raw: string): { body: string; title?: string } {
+/**
+ * Splits the optional `<!-- title: … -->` and `<!-- type: … -->` first lines from the body.
+ * Directives may appear in either order; the first line that is not one starts the body.
+ */
+export function parseSinkFile(raw: string): { body: string; title?: string; type?: string } {
   const text = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   const lines = text.split('\n');
-  const first = lines[0] ?? '';
-  const match = TITLE_DIRECTIVE.exec(first);
-  if (match !== null) {
-    const title = (match[1] ?? '').trim();
-    const body = lines.slice(1).join('\n').replace(/^\n+/, '').replace(/\s+$/, '');
-    return title === '' ? { body } : { body, title };
+  let title: string | undefined;
+  let type: string | undefined;
+  let start = 0;
+  while (start < lines.length && start < 4) {
+    const line = lines[start] ?? '';
+    const titleMatch = TITLE_DIRECTIVE.exec(line);
+    const typeMatch = TYPE_DIRECTIVE.exec(line);
+    if (titleMatch !== null) {
+      const value = (titleMatch[1] ?? '').trim();
+      if (value !== '') title = value;
+    } else if (typeMatch !== null) {
+      type = typeMatch[1] ?? undefined;
+    } else {
+      break;
+    }
+    start += 1;
   }
-  const heading = /^#\s+(.+)$/.exec(first);
+  if (start > 0) {
+    const body = lines.slice(start).join('\n').replace(/^\n+/, '').replace(/\s+$/, '');
+    return { body, ...(title !== undefined ? { title } : {}), ...(type !== undefined ? { type } : {}) };
+  }
+  const heading = /^#\s+(.+)$/.exec(lines[0] ?? '');
   const body = text.replace(/\s+$/, '');
-  return heading === null ? { body } : { body, title: (heading[1] ?? '').trim() };
+  return { body, ...(heading === null ? {} : { title: (heading[1] ?? '').trim() }) };
 }
 
 export class DraftSink {
@@ -109,6 +130,7 @@ export class DraftSink {
         draftId: entry.draftId,
         body: entry.body,
         ...(typeof entry.title === 'string' ? { title: entry.title } : {}),
+        ...(typeof entry.type === 'string' ? { type: entry.type } : {}),
         publishedAt: entry.publishedAt,
         hash: typeof entry.hash === 'string' ? entry.hash : hashText(entry.body),
         ...(typeof entry.sessionId === 'string' ? { sessionId: entry.sessionId } : {}),
@@ -146,7 +168,7 @@ export class DraftSink {
       } catch {
         continue;
       }
-      const { body, title } = parseSinkFile(raw);
+      const { body, title, type } = parseSinkFile(raw);
       if (body.trim() === '') continue;
       const hash = hashText(body);
       if (this.lastHash.get(draftId) === hash) continue;
@@ -155,6 +177,7 @@ export class DraftSink {
         draftId,
         body,
         ...(title !== undefined ? { title } : {}),
+        ...(type !== undefined ? { type } : {}),
         publishedAt: new Date(this.now()).toISOString(),
         hash,
         ...(activeSessionId !== null ? { sessionId: activeSessionId } : {}),
@@ -178,6 +201,7 @@ export class DraftSink {
           body: draft.body,
           lang: 'markdown',
           ...(draft.title !== undefined ? { title: draft.title } : {}),
+          ...(draft.type !== undefined ? { type: draft.type } : {}),
         }),
         createdAt: draft.publishedAt,
         complete: true,

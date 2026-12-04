@@ -8,6 +8,8 @@ export interface DraftFence {
   title?: string;
   /** Defaults to 'markdown'. */
   lang: string;
+  /** View type from the `type` attribute, for example `shot-list`. Absent for a plain draft. */
+  type?: string;
   /** Text between the opening and closing fence lines, LF-normalized, no trailing newline. */
   body: string;
   /** false if the message ended before a closing fence. Never committed. */
@@ -28,6 +30,8 @@ export interface DraftVersion {
   revHint?: string;
   title?: string;
   lang: string;
+  /** View type from the fence's `type` attribute, for example `shot-list`. */
+  type?: string;
   body: string;
   /** createdAt of the source message. */
   createdAt: string;

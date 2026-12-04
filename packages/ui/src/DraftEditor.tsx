@@ -4,7 +4,6 @@ import { markdown } from '@codemirror/lang-markdown';
 import { Annotation, Compartment, EditorState, type Extension } from '@codemirror/state';
 import { EditorView, drawSelection, keymap } from '@codemirror/view';
 import { utf16ToCodePoint, type SelectionRange } from '@draft-canvas/core';
-import { styles } from './styles';
 
 /** Marks transactions that come from the `text` prop, so they are not echoed to `onChange`. */
 const external = Annotation.define<boolean>();
@@ -23,20 +22,10 @@ export interface DraftEditorProps {
   onChange?: (text: string) => void;
   /** Called when the non-empty selection changes; `null` for an empty selection. Code-point coordinates. */
   onSelectionChange?: (range: SelectionRange | null) => void;
-  /**
-   * Called when the user *finishes* selecting: mouse up, a shift/arrow key, a touch. The panel opens
-   * the comment box here instead of on every change, so it never appears in the middle of a drag.
-   */
-  onSelectionCommit?: (range: SelectionRange | null) => void;
   /** Accessible label of the editing surface. */
   label?: string;
   /** Changing this number collapses the selection to its end (the panel bumps it after adding a comment). */
   clearSelectionSignal?: number;
-  /**
-   * Scroll this range into the middle of the editor. The panel passes the selection while the comment
-   * box is open, so the box (which renders under the editor) never covers the caret at the bottom.
-   */
-  revealRange?: SelectionRange | null;
 }
 
 /** The editor selection as an ADAPTER_INTERFACE section 12 range: 1-based lines, code-point offsets. */
@@ -62,13 +51,26 @@ function accessMode(readOnly: boolean): Extension {
 }
 
 const baseTheme = EditorView.theme({
-  '&': { fontSize: 'var(--dc-editor-font-size, 16px)', background: 'transparent', color: 'inherit' },
-  '.cm-content': { padding: '16px 20px', fontFamily: 'inherit', lineHeight: '1.8', caretColor: 'var(--dc-accent, #4567AA)' },
-  '.cm-scroller': { fontFamily: 'var(--dc-editor-font, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace)' },
+  '&': {
+    fontSize: 'var(--dc-editor-font-size, 16px)',
+    background: 'transparent',
+    color: 'inherit',
+    height: '100%',
+  },
+  '.cm-content': {
+    padding: '28px 34px 38px',
+    fontFamily: 'inherit',
+    lineHeight: '1.88',
+    caretColor: 'var(--dc-accent, #2563EB)',
+  },
+  '.cm-scroller': {
+    fontFamily: 'var(--dc-editor-font, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace)',
+  },
   '.cm-line': { padding: '0' },
+  '.cm-cursor': { borderLeftWidth: '1.8px', borderLeftColor: 'var(--dc-accent, #2563EB)' },
   '&.cm-focused': { outline: 'none' },
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': {
-    background: 'color-mix(in srgb, var(--dc-accent, #4567AA) 22%, transparent) !important',
+    background: 'color-mix(in srgb, var(--dc-accent, #2563EB) 22%, transparent) !important',
   },
 });
 
@@ -82,17 +84,6 @@ export function DraftEditor(props: DraftEditorProps): ReactElement {
   const latest = useRef(props);
   latest.current = props;
   const lastRange = useRef('');
-
-  // The comment box opens under the editor and takes height away from it; without this the caret of a
-  // selection at the bottom ends up outside the visible part of the editor, i.e. "behind" the box.
-  useEffect(() => {
-    const view = viewRef.current;
-    const range = props.revealRange ?? null;
-    if (view === null || range === null) return;
-    const lineNumber = Math.min(Math.max(range.endLine, 1), view.state.doc.lines);
-    const line = view.state.doc.line(lineNumber);
-    view.dispatch({ effects: EditorView.scrollIntoView(line.from, { y: 'center' }) });
-  }, [props.revealRange]);
 
   // Create the view; rebuild it when the document identity or language changes.
   useEffect(() => {
@@ -108,27 +99,10 @@ export function DraftEditor(props: DraftEditorProps): ReactElement {
           drawSelection(),
           keymap.of([...defaultKeymap, ...historyKeymap]),
           EditorView.lineWrapping,
-          // Keep a strip of empty text under the caret: the panel's bottom controls sit right below.
-          EditorView.scrollMargins.of(() => ({ bottom: 96 })),
           isMarkdown ? markdown() : [],
           baseTheme,
           accessRef.current.of(accessMode(latest.current.readOnly)),
           EditorView.contentAttributes.of({ 'aria-label': latest.current.label ?? 'Draft text' }),
-          EditorView.domEventHandlers({
-            mouseup: (_event, view) => {
-              latest.current.onSelectionCommit?.(selectionToRange(view.state));
-              return false;
-            },
-            touchend: (_event, view) => {
-              latest.current.onSelectionCommit?.(selectionToRange(view.state));
-              return false;
-            },
-            keyup: (event, view) => {
-              const selecting = event.shiftKey || ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key);
-              if (selecting) latest.current.onSelectionCommit?.(selectionToRange(view.state));
-              return false;
-            },
-          }),
           EditorView.updateListener.of((update) => {
             if (update.docChanged && !update.transactions.some((t) => t.annotation(external) === true)) {
               latest.current.onChange?.(update.state.doc.toString());
@@ -190,5 +164,5 @@ export function DraftEditor(props: DraftEditorProps): ReactElement {
     [],
   );
 
-  return <div ref={host} style={styles.editorBox} data-testid="draft-editor" aria-label={label} />;
+  return <div ref={host} className="dc-manuscript" data-testid="draft-editor" aria-label={label} />;
 }

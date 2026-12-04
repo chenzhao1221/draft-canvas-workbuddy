@@ -1,4 +1,11 @@
-import { parseLocale, serializeTextStyle, type Locale, type TextStyle } from '@draft-canvas/ui';
+import {
+  parseLocale,
+  parseThemePreset,
+  serializeTextStyle,
+  type Locale,
+  type TextStyle,
+  type ThemePreset,
+} from '@draft-canvas/ui';
 
 /** The part of the Web Storage interface this module uses. `window.localStorage` satisfies it. */
 export interface PrefsStorage {
@@ -9,6 +16,8 @@ export interface PrefsStorage {
 export const LOCALE_KEY = 'draft-canvas:v1:locale';
 export const TEXT_STYLE_KEY = 'draft-canvas:v1:text-style';
 export const DISMISSED_BANNERS_KEY = 'draft-canvas:v1:dismissed-banners';
+export const THEME_KEY = 'draft-canvas:v1:theme';
+export const SOUND_KEY = 'draft-canvas:v1:sound';
 
 function defaultStorage(): PrefsStorage | null {
   try {
@@ -58,4 +67,22 @@ export function readStoredDismissedBanners(storage: PrefsStorage | null = defaul
 
 export function writeStoredDismissedBanners(json: string, storage: PrefsStorage | null = defaultStorage()): void {
   write(DISMISSED_BANNERS_KEY, json, storage);
+}
+
+/** The panel theme preset the user picked (`blue` | `paper` | `dark`); `null` means never picked. */
+export function readStoredTheme(storage: PrefsStorage | null = defaultStorage()): ThemePreset | null {
+  return parseThemePreset(read(THEME_KEY, storage));
+}
+
+export function writeStoredTheme(theme: ThemePreset, storage: PrefsStorage | null = defaultStorage()): void {
+  write(THEME_KEY, theme, storage);
+}
+
+/** `'on'` / `'off'`; `null` means the user never turned UI sounds on. */
+export function readStoredSound(storage: PrefsStorage | null = defaultStorage()): string | null {
+  return read(SOUND_KEY, storage);
+}
+
+export function writeStoredSound(enabled: boolean, storage: PrefsStorage | null = defaultStorage()): void {
+  write(SOUND_KEY, enabled ? 'on' : 'off', storage);
 }
