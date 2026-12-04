@@ -18,6 +18,9 @@ npx -y --registry=https://registry.npmmirror.com draft-canvas-workbuddy@0.1.20 i
 它把 `draft-canvas` 写进 `~/.workbuddy/mcp.json`，并把 `draft-fence`、`shot-list` 技能复制到
 `~/.workbuddy/skills/`。之后**需要人重启 WorkBuddy 并在连接器设置里信任 `draft-canvas`**。
 
+> npm 官方源最新仍是 0.1.1；0.1.20 的 publish 在本次发布中因鉴权失败未完成。publish 成功前，请用
+> GitHub Release `v0.1.20` 的 zip 安装；zip 里的包才是 0.1.20。
+
 也可以手动添加：WorkBuddy 设置 → 连接器 → 添加自定义连接器，传输 `stdio`，命令 `npx`，参数
 `-y draft-canvas-workbuddy`；国内加 `--registry=https://registry.npmmirror.com`（或设
 `npm_config_registry`）。保存后重启并信任 `draft-canvas`。

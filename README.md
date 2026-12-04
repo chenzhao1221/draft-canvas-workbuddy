@@ -40,6 +40,9 @@ npm 源为 npmmirror），并把包内的 `draft-fence`、`shot-list` 两个技�
 它不改任何本机绝对路径。**之后需要你重启 WorkBuddy，并在连接器设置里信任 `draft-canvas`**，这一步
 命令替不了。
 
+> 发布状态：这条命令要求 npm 上已有 0.1.20。本次发布 npm publish 因鉴权失败未完成（官方源最新仍是
+> 0.1.1），在 publish 成功前请改用下面的 GitHub Release zip。
+
 ### 方式二：在客户端里添加连接器
 
 1. 打开 WorkBuddy 的**设置 → 连接器**（有的版本叫「MCP 服务器」或「扩展」），点「添加自定义连接器」。
@@ -153,9 +156,10 @@ README.md / LICENSE / NOTICE
 
 ### 包名与分发
 
-- npm 包名：`draft-canvas-workbuddy`（v0.1.20），发布在官方源：
-  [npmjs.com/package/draft-canvas-workbuddy](https://www.npmjs.com/package/draft-canvas-workbuddy)。国内用
-  npmmirror 时首次拉取可能晚几分钟同步。
+- npm 包名：`draft-canvas-workbuddy`。仓库源码与 GitHub Release 已是 v0.1.20；**npm 官方源目前最新仍是
+  0.1.1（11-28），0.1.20 的 publish 在本次发布中因 npm 鉴权失败未完成**。在有发布权限的环境里，于
+  `dist/connector` 执行 `npm publish --registry=https://registry.npmjs.org` 后，上面的 npx 命令才会拉到
+  0.1.20；在那之前请用 GitHub Release 的 zip。
 - 仓库：[github.com/chenzhao1221/draft-canvas-workbuddy](https://github.com/chenzhao1221/draft-canvas-workbuddy)，
   Release `v0.1.20` 附 `draft-canvas-workbuddy-connector.zip`。
 - 改包名只需改 `scripts/package-workbuddy.mjs` 的 `PACKAGE_NAME` 一处（`package.json` 的 `name`/`bin` 与
