@@ -336,6 +336,7 @@ export function installConnector(): void {
     type: 'stdio',
     command: 'npx',
     args: ['-y', `draft-canvas-workbuddy@${version}`],
+    runtime: { type: 'node', version: '>=20.0.0' },
     env: { npm_config_registry: 'https://registry.npmmirror.com' },
     timeout: 30000,
   };
