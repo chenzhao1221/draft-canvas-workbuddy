@@ -58,7 +58,7 @@ function tools(): ToolDefinition[] {
       name: OPEN_TOOL,
       title: '打开草稿面板',
       description:
-        'Open the Draft Canvas panel: the user edits the draft there, and their changes come back as one message. Call this when the user wants to refine a piece of writing, mentions Draft Canvas, or when you have just written a draft.',
+        'Open the Draft Canvas panel: the user edits the draft there, and their changes come back as one message. Call this when the user wants to open the panel and this conversation does not show one yet. Do not call it right after draft_canvas_publish: that tool result already contains the panel.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       _meta: { ui: { resourceUri: UI_URI } },
     },
@@ -66,7 +66,7 @@ function tools(): ToolDefinition[] {
       name: PUBLISH_TOOL,
       title: '把稿子放进草稿面板',
       description:
-        'Publish a draft to the Draft Canvas panel that is open in this conversation, then stop writing prose versions of it in the chat. Call this every time you write or revise a draft: pass the full body (never a fragment or a diff) and reuse the same id. The panel shows it, the user edits it there, and their changes come back as one message.',
+        'Publish a draft to the Draft Canvas panel that is open in this conversation, then stop writing prose versions of it in the chat. Call this every time you write or revise a draft: pass the full body (never a fragment or a diff) and reuse the same id. The panel shows it, the user edits it there, and their changes come back as one message. The panel is part of this tool result; do not call draft_canvas_open afterwards.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -132,7 +132,7 @@ export function handleRpc(request: RpcRequest, context: RpcContext): Record<stri
         capabilities: { tools: { listChanged: false }, resources: { subscribe: false, listChanged: false } },
         serverInfo: { name: 'draft-canvas', title: 'Draft Canvas', version: ADAPTER_VERSION },
         instructions:
-          'Draft Canvas 面板。调用 draft_canvas_open 打开面板；用户在面板里改稿，改动会以一条消息回到对话。',
+          'Draft Canvas 面板。调用 draft_canvas_publish 把稿子放进面板，工具结果里就带出面板；面板已经在当前对话里时不要再调 draft_canvas_open，否则会多叠一张同样的面板。',
       });
 
     case 'ping':
@@ -146,10 +146,21 @@ export function handleRpc(request: RpcRequest, context: RpcContext): Record<stri
       const args = (params.arguments ?? {}) as Record<string, unknown>;
       if (name === OPEN_TOOL) {
         const snapshot = context.service.snapshot();
+        const shown = context.service.panelCardShown(snapshot.activeSessionId);
+        context.service.markPanelCardShown(snapshot.activeSessionId);
         return reply({
-          content: [{ type: 'text', text: 'Draft Canvas 面板已打开。用户在面板里改稿，改动会作为一条消息发回来。' }],
+          content: [
+            {
+              type: 'text',
+              text: shown
+                ? '草稿面板已经在这个对话里（就在前面那条工具结果里），不用再打开一次；它会自己刷新到最新稿。'
+                : 'Draft Canvas 面板已打开。用户在面板里改稿，改动会作为一条消息发回来。',
+            },
+          ],
           structuredContent: snapshot,
-          _meta: { ui: { resourceUri: UI_URI } },
+          // A second UI result in the same chat would mount a second identical panel; the card that
+          // is already there polls the state resource, so the text above is enough here.
+          ...(shown ? {} : { _meta: { ui: { resourceUri: UI_URI } } }),
         });
       }
       if (name === PUBLISH_TOOL) {
@@ -162,15 +173,21 @@ export function handleRpc(request: RpcRequest, context: RpcContext): Record<stri
           ...(typeof args.title === 'string' && args.title !== '' ? { title: args.title } : {}),
           ...(typeof args.type === 'string' && isValidDraftType(args.type) ? { type: args.type } : {}),
         });
+        const snapshot = context.service.snapshot();
+        const sessionId = snapshot.activeSessionId ?? published.sessionId;
+        const shown = context.service.panelCardShown(sessionId);
+        context.service.markPanelCardShown(sessionId);
         return reply({
           content: [
             {
               type: 'text',
-              text: `已放进草稿面板：${published.draftId} 第 ${published.versions} 版。用户会在面板里直接改，改动随下一条消息回来。`,
+              text: shown
+                ? `已放进草稿面板：${published.draftId} 第 ${published.versions} 版。面板已经在这个对话里，会自己刷新到这一版，不用再打开。`
+                : `已放进草稿面板：${published.draftId} 第 ${published.versions} 版。用户会在面板里直接改，改动随下一条消息回来。`,
             },
           ],
-          structuredContent: { ...published, snapshot: context.service.snapshot() },
-          _meta: { ui: { resourceUri: UI_URI } },
+          structuredContent: { ...published, snapshot },
+          ...(shown ? {} : { _meta: { ui: { resourceUri: UI_URI } } }),
         });
       }
       if (name === QUEUE_TOOL) {

@@ -256,15 +256,52 @@ node dist/workbuddy/bin/draft-canvas-wb.mjs mcp-install     # 写进 ~/.workbudd
 
 能力变化：`canSendNow: true`、`canRewritePersistedUserMessage: true`（`ui/message` 发的是真消息，所以「改动是否进历史」那条黄色横幅不该再出现），其余不变。发送失败会自动退回「排队 + 钩子」，不会丢改动。
 
-### 面板尺寸（踩过两次）
+### 面板尺寸（改了四版，这一版才算对）
 
-结论：**高度必须交给宿主的测量（`autoResize: true`），不能用 `ui/notifications/size-changed` 自己报。**
+结论两条，缺一不可：
 
-- 第一版用 `autoResize: true` + 面板根节点 `height: 100%`：宿主测量文档时拿到的是 iframe 当前高度，卡片被压在 180 px，还带内部滚动条。
-- 第二版改成 `autoResize: false` + 自己 `sendSizeChanged`：放大有效，**缩小无效** —— 收起时内容缩到 30 px，卡片还是 640 px，下面是整片空白（用户截图里的样子）。
-- 现在：`autoResize: true`，并且**文档里任何地方都不写 `height: 100%`**（`html`/`body` 只留 `margin: 0`，`#root` 不设高度）。根节点用 px 定高（默认 640，可选 480 / 640 / 840，拖动分隔条微调，收起时 30），宿主按 `max-content` 量到多少就是多少，于是放大缩小都成立。
+1. **高度自己报**：`autoResize: false` + `ui/notifications/size-changed`。宿主的「测量文档」只能放大（见下），显式上报两个方向都灵。
+2. **文档填满 iframe，只有面板自己滚**：`html`/`body`/`#root` 都是 `height: 100%`，卡片就是 iframe 本身，`.dc-scroll` 是唯一的滚动容器。
+
+走过的弯路：
+
+| 版本 | 做法 | 结果 |
+|---|---|---|
+| 一 | `autoResize: true` + 根节点 `height: 100%` | 测量时拿到的是 iframe 当前高度 → 卡片被压在 180 px，还带内部滚动条 |
+| 二 | `autoResize: false` + 固定 640 + 文档不设高度 | 放大有效、**缩小无效**（宿主有下限）；文档比 iframe 高一点，于是右边出现**两条**滚动条：文档一条、`.dc-scroll` 一条 |
+| 三 | 同上，但内容缩到 30 px | 内容缩了，卡片没缩，下面整片空白 |
+| 四（现在） | `autoResize: false` + 文档 100% + 按内容测量 | 高度等于内容高度（夹在 240 ~ `min(820, 屏幕 70%)` 之间），卡片是唯一的框，只有 `.dc-scroll` 滚 |
+
+高度怎么算：`头部 + .dc-scroll 的 scrollHeight + 底部操作条 + 分隔条`，夹在 `240` 和 `maxCardHeight()` 之间（`min(820, max(460, screen.availHeight × 0.7))`，1080p 上约 756）。所以四镜的分镜表不会再塞在 640 的框里留 300 空白，十二镜的也不会看着像被截断 —— 超过上限就面板内部滚。
+
+拖动底部分隔条 = 手动高度，双击恢复「跟随内容」。手动高度才写 `localStorage`，自动高度不写（内容变了它就变）。
+
+**为什么 `size-changed` 比测量可靠**：测量那条路（`autoResize: true`）用的是文档的 `max-content`，而文档里只要有一层 `height: 100%`，量到的就是 iframe 当前高度 —— 这正是第一版的 180 px。既然两个方向都要，就只能走 `size-changed`。
 
 「全屏」按钮走 `ui/request-display-mode`，必须在点击手势里调；挂载时自动请求会被拒。
+
+### 版式：`layout="card"`
+
+面板原来只有一种版式（为侧边栏设计的：整列高度、48 px 头部、18 px 内边距、720 px 内容宽）。放进对话卡片后这套尺寸不对：卡片和自己抢高度，而宽度比侧边栏大得多。
+
+所以 `DraftCanvasPanel` 多了 `layout`：`panel`（默认，侧边栏）和 `card`（嵌在回复里）。**只改间距，不藏控件** —— 主题、声音、字号、诊断、版本翻页、底部操作条一个不少，读的人在两种版式之间切换不需要重新学。
+
+| | `panel` | `card` |
+|---|---|---|
+| 头部 | 48 px，`6px 14px` | 40 px，`3px 10px`，分段按钮字号 11.5 |
+| 滚动区内边距 | `16px 18px 20px` | `10px 14px 12px` |
+| 内容列宽 | 720 px | 800 px（可改，见下） |
+| 底部操作条 | 左右各 18 px 边距，最宽 580 | 左右各 12 px，最宽 640 |
+
+`?layout=card` 可以让本地中继那个页面也用这套版式（在普通浏览器里按固定窗口高度看效果，不用开对话）。widget 永远是 `card`。
+
+### 内容宽度：三档，用户可选
+
+卡片能有多宽由宿主决定（回复列的宽度，协议里虽然带 `width`，但对话内的卡片就是铺满那一列）；**列里面的文档宽度是我们的**，所以做成偏好：`Aa` 弹层里多了一行「内容宽度」——**窄 640 / 标准 800 / 满宽 100%**，默认标准，选择存在 `localStorage`（`draft-canvas:v1:content-width`）。
+
+实现上只有一条规则：`.dc-root` 声明 `--dc-content-width: 720px`（侧边栏的默认），`card` 版式把它抬到 `800px`，而**所有居中的列**（`.dc-editor` 的手稿、`.dc-shot-stage`、`.dc-meta-strip`、`.dc-banner`、`.dc-review-list`）都读同一个变量。用户一旦选过，就用 inline style 写这个变量，覆盖两种版式的默认值。
+
+> 为什么不做「拖拽调宽」：卡片外面那层是宿主的布局，拖动改宽只会把内容挤在中间，没有意义；能真正影响阅读的只有这一列的宽度。
 
 ### 收起 / 展开
 

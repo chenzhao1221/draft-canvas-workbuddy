@@ -21,6 +21,15 @@ export class DraftService {
   readonly sink: DraftSink;
   readonly pending: PendingQueue;
   private readonly cache = new Map<string, { at: number; size: number; messages: Message[]; completeness: HistoryCompleteness }>();
+  /**
+   * Chats whose panel card this process already surfaced in a tool result.
+   *
+   * WorkBuddy mounts one MCP App per tool result that carries `ui://draft-canvas/panel`, so a second
+   * UI-bearing result in the same chat (publish then open, or a re-publish) stacks an identical
+   * panel below the first. One card is enough: it polls the state resource and stays current.
+   * Keyed per chat, so a chat that has not shown a panel still gets one.
+   */
+  private readonly panelCards = new Set<string>();
 
   constructor(private readonly paths: HostPaths) {
     ensureState(paths);
@@ -145,6 +154,19 @@ export class DraftService {
 
   attach(sessionId: string): void {
     this.registry.setActive(sessionId);
+  }
+
+  /**
+   * True when a tool result already mounted the panel for this chat. `null` is the chat we could not
+   * identify ("newest transcript" found nothing); it is tracked under its own key so a publish with no
+   * session still does not make the following open stack a copy.
+   */
+  panelCardShown(sessionId: string | null): boolean {
+    return this.panelCards.has(sessionId ?? '');
+  }
+
+  markPanelCardShown(sessionId: string | null): void {
+    this.panelCards.add(sessionId ?? '');
   }
 
   /** Fallback delivery: the changelog waits for the user's next message (the hook prints it). */

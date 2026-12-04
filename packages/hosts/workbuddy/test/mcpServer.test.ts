@@ -126,6 +126,62 @@ describe('the MCP App server', () => {
   });
 });
 
+describe('one panel card per chat', () => {
+  type UiResult = {
+    result: {
+      content: { type: string; text: string }[];
+      _meta?: { ui?: { resourceUri?: string } };
+      structuredContent?: { versions?: number };
+    };
+  };
+
+  it('does not mount a second panel when open follows publish', () => {
+    const { call } = setup();
+    const published = call('tools/call', {
+      name: 'draft_canvas_publish',
+      arguments: { id: 'note', body: '# 游记\n\n第二版\n' },
+    }) as UiResult;
+    // The first result is the panel: it has to carry the UI resource.
+    expect(published.result._meta?.ui?.resourceUri).toBe(UI_URI);
+
+    const opened = call('tools/call', { name: 'draft_canvas_open', arguments: {} }) as UiResult;
+    // A second UI result in the same chat would stack an identical panel under the first.
+    expect(opened.result._meta).toBeUndefined();
+    expect(opened.result.content[0]?.text).toContain('已经');
+  });
+
+  it('does not mount a second panel when the same draft is published again', () => {
+    const { call } = setup();
+    const first = call('tools/call', { name: 'draft_canvas_publish', arguments: { id: 'note', body: '第二版\n' } }) as UiResult;
+    expect(first.result._meta?.ui?.resourceUri).toBe(UI_URI);
+
+    const second = call('tools/call', { name: 'draft_canvas_publish', arguments: { id: 'note', body: '第三版\n' } }) as UiResult;
+    expect(second.result._meta).toBeUndefined();
+    expect(second.result.content[0]?.text).toContain('已经');
+    // The draft itself still updates: the existing card polls the state resource.
+    expect(second.result.structuredContent?.versions).toBe(3);
+  });
+
+  it('does not mount a second panel when open is called twice', () => {
+    const { call } = setup();
+    const first = call('tools/call', { name: 'draft_canvas_open', arguments: {} }) as UiResult;
+    expect(first.result._meta?.ui?.resourceUri).toBe(UI_URI);
+    const second = call('tools/call', { name: 'draft_canvas_open', arguments: {} }) as UiResult;
+    expect(second.result._meta).toBeUndefined();
+  });
+
+  it('still mounts the panel in a chat that has not shown one', () => {
+    const { call, service } = setup();
+    call('tools/call', { name: 'draft_canvas_publish', arguments: { id: 'note', body: '第二版\n' } });
+
+    // Another chat, with no publish yet: open must still bring up its own panel.
+    service.registry.upsert({ sessionId: 'sess-2', updatedAt: new Date().toISOString() });
+    service.registry.setActive('sess-2');
+    const opened = call('tools/call', { name: 'draft_canvas_open', arguments: {} }) as UiResult;
+    expect(opened.result._meta?.ui?.resourceUri).toBe(UI_URI);
+  });
+});
+
 describe('publishing through the tool', () => {
   it('writes the draft and reports a new version', () => {
     const { call } = setup();

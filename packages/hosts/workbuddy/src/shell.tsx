@@ -1,12 +1,21 @@
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
-import { DARK_THEME_VARIABLES, DraftCanvasPanel, type Locale, type TextStyle, type ThemePreset } from '@draft-canvas/ui';
+import {
+  DARK_THEME_VARIABLES,
+  DraftCanvasPanel,
+  type ContentWidth,
+  type Locale,
+  type TextStyle,
+  type ThemePreset,
+} from '@draft-canvas/ui';
 import type { HostAdapter } from '@draft-canvas/core';
 import {
+  readStoredContentWidth,
   readStoredDismissedBanners,
   readStoredLocale,
   readStoredSound,
   readStoredTextStyle,
   readStoredTheme,
+  writeStoredContentWidth,
   writeStoredDismissedBanners,
   writeStoredLocale,
   writeStoredSound,
@@ -33,6 +42,8 @@ export interface PanelShellProps {
   dark?: boolean;
   /** Buttons for the right end of the panel header (collapse, fullscreen in the widget). */
   headerActions?: ReactNode;
+  /** `card` when the panel is embedded in a conversation reply; `panel` for the taller sidebar shape. */
+  layout?: 'panel' | 'card';
 }
 
 export function PanelShell(props: PanelShellProps): ReactElement {
@@ -43,6 +54,7 @@ export function PanelShell(props: PanelShellProps): ReactElement {
   const storedDismissedBanners = useMemo(() => readStoredDismissedBanners(), []);
   const storedTheme = useMemo(() => readStoredTheme(), []);
   const storedSound = useMemo(() => readStoredSound(), []);
+  const storedContentWidth = useMemo(() => readStoredContentWidth(), []);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -69,8 +81,11 @@ export function PanelShell(props: PanelShellProps): ReactElement {
         onThemeChange={(theme: ThemePreset) => writeStoredTheme(theme)}
         storedSound={storedSound}
         onSoundChange={(enabled: boolean) => writeStoredSound(enabled)}
+        {...(storedContentWidth !== null ? { storedContentWidth } : {})}
+        onContentWidthChange={(width: ContentWidth) => writeStoredContentWidth(width)}
         diagnostics={props.diagnostics}
         {...(props.headerActions !== undefined ? { headerActions: props.headerActions } : {})}
+        {...(props.layout !== undefined ? { layout: props.layout } : {})}
         {...(props.dark === true ? { cssVariables: DARK_THEME_VARIABLES } : {})}
       />
       {notice === null || notice === undefined ? null : <Notice text={notice} />}

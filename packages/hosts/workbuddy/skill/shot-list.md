@@ -7,7 +7,7 @@ description: 给口播稿配画面、拆分镜，逐镜列出口播、隐喻和�
 
 用户有一份自己念的口播稿，要逐镜写清楚「这句话配什么画面」时，用这个格式。Draft Canvas 面板看到 `type="shot-list"` 会把它显示成一张张镜头卡片。
 
-在 WorkBuddy 调用 `draft_canvas_publish(id="love-shots", title="爱要充盈 · 分镜", type="shot-list", body="<整篇分镜源码>")`。`body` 从镜头标题或片头说明开始，传入 Markdown 全文，省略外层 `draft` 围栏。首版发布后可以调 `draft_canvas_open` 打开面板。处理手改和批注沿用 draft-fence 的规则，发布新版时沿用同一个 `id` 和 `type: "shot-list"`。
+在 WorkBuddy 调用 `draft_canvas_publish(id="love-shots", title="爱要充盈 · 分镜", type="shot-list", body="<整篇分镜源码>")`。`body` 从镜头标题或片头说明开始，传入 Markdown 全文，省略外层 `draft` 围栏。发布成功后面板已经在工具结果里，**不要再调 `draft_canvas_open`**；再开一次会叠出第二张同样的面板。只有这个对话里还没有面板、用户又要「打开 / 看一下」时才调 open。处理手改和批注沿用 draft-fence 的规则，发布新版时沿用同一个 `id` 和 `type: "shot-list"`；新版由已有面板自己刷新，不用另开面板。
 
 ## 源码格式
 

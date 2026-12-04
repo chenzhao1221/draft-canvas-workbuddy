@@ -27,6 +27,7 @@ import {
   IconSoundOn,
   IconTerminal,
 } from './icons';
+import { CONTENT_WIDTHS, contentWidthVariable, parseContentWidth, type ContentWidth } from './contentWidth';
 import { MergeCompare } from './MergeCompare';
 import { ReviewView } from './ReviewView';
 import { ShotListView } from './ShotListView';
@@ -119,6 +120,19 @@ export interface DraftCanvasPanelProps {
    * `PanelIcon` to match.
    */
   headerActions?: ReactNode;
+  /**
+   * Where the panel is drawn.
+   *
+   * `panel` (default) is the sidebar shape: a full-height column with generous padding, meant to sit
+   * next to a chat for a long time. `card` is for a panel embedded *in* a conversation: the same
+   * content, but a tighter header and gutter, because the card competes with the chat for height and
+   * is only as tall as it is given. Nothing is hidden — only spacing changes.
+   */
+  layout?: 'panel' | 'card';
+  /** The document-column width the user picked earlier (`narrow` | `standard` | `wide`); read once, on mount. */
+  storedContentWidth?: string | null;
+  /** Called when the user changes the column width in the preferences popover, so the host can persist it. */
+  onContentWidthChange?: (width: ContentWidth) => void;
 }
 
 /** What the user is looking at for one draft. Not part of the session, so it lives in the panel. */
@@ -732,6 +746,9 @@ export function DraftCanvasPanel({
   onDismissedBannersChange,
   diagnostics,
   headerActions,
+  layout = 'panel',
+  storedContentWidth,
+  onContentWidthChange,
 }: DraftCanvasPanelProps): ReactElement {
   const { controller, snapshot } = useDraftSession(adapter, active, refreshIntervalMs, saveDebounceMs);
   const [dismissedBanners, setDismissedBanners] = useState(() => parseDismissedBanners(storedDismissedBanners));
@@ -824,6 +841,20 @@ export function DraftCanvasPanel({
     [onThemeChange, soundEnabled],
   );
 
+  /**
+   * Width of the centred column. `null` means the user never picked one, and the stylesheet decides:
+   * 720px in a sidebar, 800px in a card.
+   */
+  const [contentWidth, setContentWidth] = useState<ContentWidth | null>(() => parseContentWidth(storedContentWidth));
+  const changeContentWidth = useCallback(
+    (next: ContentWidth) => {
+      setContentWidth(next);
+      onContentWidthChange?.(next);
+      playUiSound('tap', soundEnabled);
+    },
+    [onContentWidthChange, soundEnabled],
+  );
+
   const [textStyle, setTextStyle] = useState<TextStyle>(() => parseTextStyle(storedTextStyle ?? null));
   const changeTextStyle = useCallback(
     (next: TextStyle) => {
@@ -845,9 +876,10 @@ export function DraftCanvasPanel({
       ...styles.root,
       ...(themeVars as CSSProperties),
       ...(textStyleVariables(textStyle) as CSSProperties),
+      ...(contentWidth === null ? {} : (contentWidthVariable(contentWidth) as CSSProperties)),
       ...(active === false ? styles.hidden : {}),
     };
-  }, [preferredTheme, activeTheme, cssVariables, active, textStyle]);
+  }, [preferredTheme, activeTheme, cssVariables, active, textStyle, contentWidth]);
 
   const onSelectionChange = useCallback((range: SelectionRange | null) => {
     setSelection((current) => (sameRange(current, range) ? current : range));
@@ -896,6 +928,34 @@ export function DraftCanvasPanel({
         data-testid="prefs-popover"
       >
         <TextStyleControls value={textStyle} onChange={changeTextStyle} />
+        {layout === 'card' ? (
+          <div
+            className="dc-pop-section"
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingTop: 8,
+              borderTop: '1px solid var(--dc-border, rgba(15,23,42,0.08))',
+            }}
+          >
+            <span className="dc-pop-label">{t('width.label')}</span>
+            <div className="dc-seg" role="group" aria-label={t('width.label')} data-testid="content-width">
+              {(['narrow', 'standard', 'wide'] as const).map((choice) => (
+                <button
+                  key={choice}
+                  type="button"
+                  className="dc-seg-btn"
+                  aria-pressed={(contentWidth ?? 'standard') === choice}
+                  data-testid={`content-width-${choice}`}
+                  onClick={() => changeContentWidth(choice)}
+                >
+                  {t(`width.${choice}`)}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
         <div
           className="dc-pop-section"
           style={{
@@ -973,6 +1033,7 @@ export function DraftCanvasPanel({
           style={rootStyle}
           data-testid="draft-canvas-panel"
           data-dc-theme={activeTheme}
+          data-dc-layout={layout}
           lang={i18n.locale}
         >
           <style data-dc-stylesheet="">{PANEL_STYLESHEET}</style>
@@ -1080,6 +1141,7 @@ export function DraftCanvasPanel({
         style={rootStyle}
         data-testid="draft-canvas-panel"
         data-dc-theme={activeTheme}
+        data-dc-layout={layout}
         lang={i18n.locale}
         aria-hidden={active === false ? true : undefined}
       >

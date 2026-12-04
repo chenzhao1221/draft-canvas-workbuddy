@@ -270,15 +270,17 @@ function main() {
     const html = panel.contents?.[0]?.text ?? '';
     check('panel resource is the inlined MCP App html', panel.contents?.[0]?.mimeType === 'text/html;profile=mcp-app' && html.length > 100_000 && html.includes('draft-changelog'));
 
-    const opened = await request('tools/call', { name: 'draft_canvas_open', arguments: {} });
-    check('draft_canvas_open returns a tool result', Array.isArray(opened.content) && opened.content.length > 0);
-
     const published = await request('tools/call', {
       name: 'draft_canvas_publish',
       arguments: { id: 'verify-note', title: '验证稿', body: '第一版正文。\n' },
     });
     check('draft_canvas_publish stores version 1', published.structuredContent?.draftId === 'verify-note' && published.structuredContent?.versions === 1);
-    check('publish returns the panel resource hint', published._meta?.ui?.resourceUri === 'ui://draft-canvas/panel');
+    check('the first result in a chat carries the panel resource hint', published._meta?.ui?.resourceUri === 'ui://draft-canvas/panel');
+
+    // The panel is already mounted by the publish result; a second UI result would stack a copy.
+    const opened = await request('tools/call', { name: 'draft_canvas_open', arguments: {} });
+    check('draft_canvas_open returns a tool result', Array.isArray(opened.content) && opened.content.length > 0);
+    check('open after publish does not mount a second panel', opened._meta?.ui?.resourceUri === undefined);
 
     const state = await request('resources/read', { uri: 'ui://draft-canvas/state' });
     const snapshot = JSON.parse(state.contents?.[0]?.text ?? '{}');

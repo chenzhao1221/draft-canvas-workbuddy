@@ -1,7 +1,9 @@
 import {
+  parseContentWidth,
   parseLocale,
   parseThemePreset,
   serializeTextStyle,
+  type ContentWidth,
   type Locale,
   type TextStyle,
   type ThemePreset,
@@ -18,6 +20,7 @@ export const TEXT_STYLE_KEY = 'draft-canvas:v1:text-style';
 export const DISMISSED_BANNERS_KEY = 'draft-canvas:v1:dismissed-banners';
 export const THEME_KEY = 'draft-canvas:v1:theme';
 export const SOUND_KEY = 'draft-canvas:v1:sound';
+export const CONTENT_WIDTH_KEY = 'draft-canvas:v1:content-width';
 
 function defaultStorage(): PrefsStorage | null {
   try {
@@ -85,4 +88,13 @@ export function readStoredSound(storage: PrefsStorage | null = defaultStorage())
 
 export function writeStoredSound(enabled: boolean, storage: PrefsStorage | null = defaultStorage()): void {
   write(SOUND_KEY, enabled ? 'on' : 'off', storage);
+}
+
+/** The document-column width (`narrow` | `standard` | `wide`); `null` means never picked. */
+export function readStoredContentWidth(storage: PrefsStorage | null = defaultStorage()): ContentWidth | null {
+  return parseContentWidth(read(CONTENT_WIDTH_KEY, storage));
+}
+
+export function writeStoredContentWidth(width: ContentWidth, storage: PrefsStorage | null = defaultStorage()): void {
+  write(CONTENT_WIDTH_KEY, width, storage);
 }

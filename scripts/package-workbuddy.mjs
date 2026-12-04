@@ -283,9 +283,10 @@ async function main() {
     <title>Draft Canvas</title>
     <style>
       :root { color-scheme: light dark; }
-      /* No height:100% anywhere: the host measures this document (max-content) to size the card, so
-         a percentage height would report the current iframe height and the card could never shrink. */
-      html, body { margin: 0; }
+      /* The card IS the iframe: the host gives it an explicit height, so the document fills it and the
+         panel is the only thing that scrolls. No overflow:hidden here on purpose — if a host ever sizes
+         the frame by content instead, the page still scrolls rather than clipping the draft. */
+      html, body, #root { height: 100%; margin: 0; }
       body { background: light-dark(#faf8f5, #17161a); font-family: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif; }
       #root { display: block; }
     </style>

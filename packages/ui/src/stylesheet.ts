@@ -8,6 +8,9 @@ const PAPER_GRAIN_SVG =
 
 export const PANEL_STYLESHEET = `
 .dc-root {
+  /* Width of the single centred column: editor, storyboard, compare, banners. The preference writes
+     this variable inline; the card layout raises the default, because a reply card is far wider. */
+  --dc-content-width: 720px;
   --dc-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --dc-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --dc-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -316,7 +319,7 @@ export const PANEL_STYLESHEET = `
 
 .dc-meta-strip {
   width: 100%;
-  max-width: 720px;
+  max-width: var(--dc-content-width, 720px);
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -451,7 +454,7 @@ export const PANEL_STYLESHEET = `
 .dc-manuscript {
   position: relative;
   width: 100%;
-  max-width: 720px;
+  max-width: var(--dc-content-width, 720px);
   margin: 0 auto;
   flex: 1 0 auto;
   min-height: 280px;
@@ -489,7 +492,7 @@ export const PANEL_STYLESHEET = `
 .dc-shot-stage[data-clickable] [data-cell] { cursor: pointer; }
 .dc-shot-stage {
   width: 100%;
-  max-width: 720px;
+  max-width: var(--dc-content-width, 720px);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -811,7 +814,7 @@ export const PANEL_STYLESHEET = `
 
 .dc-banner {
   width: 100%;
-  max-width: 720px;
+  max-width: var(--dc-content-width, 720px);
   margin: 0 auto;
   padding: 8px 12px;
   border-radius: 10px;
@@ -840,7 +843,7 @@ export const PANEL_STYLESHEET = `
 
 .dc-review-list {
   width: 100%;
-  max-width: 720px;
+  max-width: var(--dc-content-width, 720px);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -954,6 +957,58 @@ export const PANEL_STYLESHEET = `
   .dc-send-btn:hover:not(:disabled)::after {
     opacity: 1;
   }
+}
+
+/* =========================================================================
+   9. CARD LAYOUT - the same panel drawn inside a conversation reply
+   -------------------------------------------------------------------------
+   In a sidebar the panel owns the whole column, so it can afford tall chrome
+   and wide gutters. A card shares the vertical space with the chat and is
+   only as tall as the host gives it, so every row that is pure spacing is
+   trimmed here. Nothing is hidden and no control moves: a reader who learned
+   one layout keeps the other.
+   ========================================================================= */
+.dc-root[data-dc-layout="card"] .dc-header {
+  min-height: 40px;
+  padding: 3px 10px;
+  gap: 6px;
+  box-shadow: 0 2px 10px -8px rgba(15, 23, 42, 0.14);
+}
+
+.dc-root[data-dc-layout="card"] {
+  --dc-content-width: 800px;
+}
+
+.dc-root[data-dc-layout="card"] .dc-scroll {
+  padding: 10px 14px 12px;
+  gap: 10px;
+}
+
+/* A card is wider than a sidebar, so the storyboard gets a little more room for its cards; the
+   column itself is --dc-content-width and follows the preference. */
+.dc-root[data-dc-layout="card"] .dc-shot-stage {
+  gap: 12px;
+}
+
+.dc-root[data-dc-layout="card"] .dc-shot-top {
+  padding: 9px 14px 8px;
+  gap: 6px;
+}
+
+.dc-root[data-dc-layout="card"] .dc-shot-card {
+  border-radius: 14px;
+}
+
+.dc-root[data-dc-layout="card"] .dc-dock-wrap {
+  width: calc(100% - 24px);
+  max-width: 640px;
+  margin-bottom: 6px;
+}
+
+/* The header carries three tool groups; in a card they sit closer together. */
+.dc-root[data-dc-layout="card"] .dc-seg-btn {
+  padding: 3px 8px;
+  font-size: 11.5px;
 }
 
 @media (prefers-reduced-motion: reduce) {

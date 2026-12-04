@@ -11,8 +11,8 @@ import type { HistoryCompleteness, Message } from '@draft-canvas/core';
 /** Bumped when a route changes shape; the panel refuses a hub it does not understand. */
 export const HUB_PROTOCOL_VERSION = '1';
 
-/** Version of this host package, shown by the panel's Diagnostics button. */
-export const ADAPTER_VERSION = '0.1.0';
+/** Version of this host package, shown by the panel's Diagnostics button. Keep it in step with the package version. */
+export const ADAPTER_VERSION = '0.1.20';
 
 export const HOST_ID = 'workbuddy';
 export const HOST_DISPLAY_NAME = 'WorkBuddy';

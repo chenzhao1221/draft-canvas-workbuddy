@@ -44,14 +44,28 @@ const bridge: McpBridge = {
 };
 
 const HEIGHT_KEY = 'draft-canvas:v1:height';
-const MIN_HEIGHT = 320;
+const MIN_HEIGHT = 240;
 /** The slim bar we would like when collapsed. */
 const BAR_HEIGHT = 30;
+/** The drag strip under the panel; part of the card's height, so the fit calculation adds it. */
+const HANDLE_HEIGHT = 10;
 /**
  * Collapsed heights to try, smallest first. The host ignores a height below its own floor and keeps
  * whatever it had, so we step up until the iframe really is that short.
  */
 const COLLAPSE_LADDER = [BAR_HEIGHT, 96, 160, 240];
+
+/**
+ * The tallest card we ask for while following the content.
+ *
+ * A reply is part of a conversation, so the card may not eat the window: roughly two thirds of the
+ * screen, which on a 1080p display is about the height of the chat area itself. Longer drafts scroll
+ * inside the card (one scrollbar, the panel's own) instead of making the conversation jump.
+ */
+function maxCardHeight(): number {
+  const screenHeight = typeof screen !== 'undefined' && screen.availHeight > 0 ? screen.availHeight : 900;
+  return Math.round(Math.min(820, Math.max(460, screenHeight * 0.7)));
+}
 
 function storedHeight(): number {
   try {
@@ -95,8 +109,10 @@ function Bar(props: BarProps): ReactElement {
         // 16px on the right matches the panel's own padding, so the expand icon lands exactly where
         // the collapse icon sits when the panel is open.
         padding: '0 16px 0 12px',
-        height: BAR_HEIGHT,
-        flex: '0 0 auto',
+        // Fill whatever height the card kept: if the host refuses to shrink below its floor, the bar's
+        // own background covers that space instead of leaving a blank block under a 30px strip.
+        flex: '1 1 auto',
+        minHeight: BAR_HEIGHT,
         background: '#f6f4f0',
         font: '12px/1 system-ui, sans-serif',
         color: '#6b6a66',
@@ -119,13 +135,14 @@ function Bar(props: BarProps): ReactElement {
   );
 }
 
-function ResizeHandle(props: { height: number; onHeight: (height: number) => void }): ReactElement {
+function ResizeHandle(props: { height: number; onHeight: (height: number) => void; onReset: () => void }): ReactElement {
   const start = useRef<{ y: number; height: number } | null>(null);
   return (
     <div
       role="separator"
       aria-orientation="horizontal"
-      aria-label="调整面板高度"
+      aria-label="调整面板高度（双击恢复跟随内容）"
+      title="拖动调整高度 · 双击恢复跟随内容"
       onPointerDown={(event) => {
         start.current = { y: event.clientY, height: props.height };
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -138,11 +155,12 @@ function ResizeHandle(props: { height: number; onHeight: (height: number) => voi
         start.current = null;
         event.currentTarget.releasePointerCapture(event.pointerId);
       }}
+      onDoubleClick={props.onReset}
       style={{
         flex: '0 0 auto',
-        height: 12,
+        height: HANDLE_HEIGHT,
         cursor: 'ns-resize',
-        background: 'linear-gradient(#dedcd6, #dedcd6) center/48px 2px no-repeat',
+        background: 'linear-gradient(#dedcd6, #dedcd6) center/44px 2px no-repeat',
         borderTop: '1px solid #e5e3dd',
       }}
     />
@@ -154,6 +172,10 @@ function Widget(): ReactElement {
   const [dark, setDark] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [height, setHeight] = useState(storedHeight);
+  /** true while the card is sized by its content; dragging the handle pins a manual height. */
+  const [fit, setFit] = useState(true);
+  const heightRef = useRef(height);
+  heightRef.current = height;
   const [collapsed, setCollapsed] = useState(false);
   /**
    * The card is not always allowed to shrink: `autoResize` grows it, but this host keeps the tallest
@@ -162,8 +184,6 @@ function Widget(): ReactElement {
    */
   const [shrinkFailed, setShrinkFailed] = useState(false);
   const [viewport, setViewport] = useState(0);
-  /** The collapsed height the host actually accepted. */
-  const [collapsedHeight, setCollapsedHeight] = useState(BAR_HEIGHT);
   const host = useRef<HTMLDivElement | null>(null);
   const transport = useMemo(() => new McpTransport(bridge), []);
   const adapter = useMemo(() => new WorkBuddyAdapter({ transport, mode: 'app' }), [transport]);
@@ -216,13 +236,72 @@ function Widget(): ReactElement {
   // preset buttons have always resized in both directions, so `size-changed` is the reliable path.
   useEffect(() => {
     if (collapsed) return;
-    try {
-      localStorage.setItem(HEIGHT_KEY, String(Math.round(height)));
-    } catch {
-      // the choice lasts for this card only
+    if (!fit) {
+      try {
+        localStorage.setItem(HEIGHT_KEY, String(Math.round(height)));
+      } catch {
+        // the choice lasts for this card only
+      }
     }
     void app.sendSizeChanged({ height: Math.round(height) }).catch(() => undefined);
-  }, [height, collapsed]);
+  }, [height, collapsed, fit]);
+
+  /**
+   * Follow the content: ask for exactly the height the panel needs, up to `maxCardHeight()`.
+   *
+   * A sidebar may be a fixed column; a card in a reply may not. A four-shot storyboard used to sit in
+   * a 640px box with 300px of empty space, and a twelve-shot one in the same box with a scrollbar that
+   * looked like the panel had been cut off. Here the height is the content's, and only drafts taller
+   * than the window scroll — inside the panel, never in the document around it.
+   */
+  useEffect(() => {
+    if (!ready || collapsed || !fit) return undefined;
+    const el = host.current;
+    if (el === null) return undefined;
+    let timer = 0;
+    const editing = (): boolean => {
+      const active = document.activeElement;
+      if (!(active instanceof HTMLElement) || !el.contains(active)) return false;
+      return active.tagName === 'TEXTAREA' || active.tagName === 'INPUT' || active.isContentEditable;
+    };
+    const measure = (): void => {
+      // While the user types, the content grows by a line at a time; resizing the card under the caret
+      // would be worse than a slightly stale height. The next idle measurement catches up.
+      if (editing()) return;
+      const scroll = el.querySelector<HTMLElement>('.dc-scroll');
+      if (scroll === null) return;
+      const header = el.querySelector<HTMLElement>('.dc-header');
+      const dock = el.querySelector<HTMLElement>('[data-testid="staging-bar"]');
+      const natural =
+        (header?.offsetHeight ?? 0) +
+        scroll.scrollHeight +
+        (dock === null ? 0 : dock.offsetHeight + 8) +
+        HANDLE_HEIGHT +
+        1;
+      const target = Math.max(MIN_HEIGHT, Math.min(maxCardHeight(), natural));
+      if (Math.abs(target - heightRef.current) < 8) return;
+      diag(`fit: content ${natural}px -> ${target}px`);
+      heightRef.current = target;
+      setHeight(target);
+    };
+    const schedule = (): void => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(measure, 180);
+    };
+    const observer = new MutationObserver(schedule);
+    observer.observe(el, { childList: true, subtree: true, characterData: true });
+    const resizable = new ResizeObserver(schedule);
+    const scroll = el.querySelector<HTMLElement>('.dc-scroll');
+    if (scroll !== null) resizable.observe(scroll);
+    el.addEventListener('focusout', schedule);
+    schedule();
+    return () => {
+      window.clearTimeout(timer);
+      observer.disconnect();
+      resizable.disconnect();
+      el.removeEventListener('focusout', schedule);
+    };
+  }, [ready, collapsed, fit]);
 
   // Collapsing: try the slim bar first, then step up until the iframe is really that short. The host
   // silently keeps the previous height when the value is below its floor, which is why 30 alone
@@ -230,7 +309,6 @@ function Widget(): ReactElement {
   useEffect(() => {
     if (!collapsed) {
       setShrinkFailed(false);
-      setCollapsedHeight(BAR_HEIGHT);
       return undefined;
     }
     let cancelled = false;
@@ -240,7 +318,6 @@ function Widget(): ReactElement {
         await app.sendSizeChanged({ height: candidate }).catch(() => undefined);
         await new Promise((done) => setTimeout(done, 260));
         if (cancelled) return;
-        setCollapsedHeight(candidate);
         if (window.innerHeight <= candidate + 48) {
           diag(`collapsed to ${candidate}px (iframe ${window.innerHeight}px)`);
           return;
@@ -279,15 +356,17 @@ function Widget(): ReactElement {
     });
   };
 
-  const boxHeight = collapsed ? (shrinkFailed ? Math.max(180, viewport) : collapsedHeight) : height;
+  // The card is exactly the iframe: the host owns the outside, the panel owns the inside. Anything
+  // that scrolls here must be the panel's own `.dc-scroll` — a second scroll container on this level
+  // is what produced two scrollbars down the right edge of the reply.
   return (
     <div
       ref={host}
       style={{
         display: 'flex',
         flexDirection: 'column',
-        height: boxHeight,
-        minHeight: collapsed && !shrinkFailed ? collapsedHeight : MIN_HEIGHT,
+        height: '100%',
+        minHeight: 0,
         overflow: 'hidden',
       }}
     >
@@ -321,9 +400,10 @@ function Widget(): ReactElement {
       ) : null}
       {collapsed ? null : (
         <>
-          <div style={{ flex: '1 1 auto', minHeight: 0, overflow: 'auto' }}>
+          <div style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
             <PanelShell
               adapter={adapter}
+              layout="card"
               // Polling, not push — but replies do show up on their own, so the Crew permission banner is wrong here.
               liveUpdates
               refreshIntervalMs={4_000}
@@ -357,7 +437,15 @@ function Widget(): ReactElement {
               }
             />
           </div>
-          <ResizeHandle height={height} onHeight={setHeight} />
+          <ResizeHandle
+            height={height}
+            onHeight={(next) => {
+              // Dragging pins the height; double-click on the handle goes back to following the content.
+              setFit(false);
+              setHeight(next);
+            }}
+            onReset={() => setFit(true)}
+          />
         </>
       )}
       {collapsed && !shrinkFailed ? <Bar onExpand={() => setCollapsed(false)} /> : null}

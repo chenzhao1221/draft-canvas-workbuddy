@@ -33,4 +33,6 @@ export {
 export type { EditorFont, TextStyle } from './textStyle';
 export { PanelIcon, iconButtonStyle } from './icons';
 export type { PanelIconName } from './icons';
+export { CONTENT_WIDTHS, contentWidthVariable, parseContentWidth } from './contentWidth';
+export type { ContentWidth } from './contentWidth';
 export type { I18n, Locale, MessageKey, NavigatorLanguages, ResolveLocaleOptions } from './i18n';

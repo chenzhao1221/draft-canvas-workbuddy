@@ -19,6 +19,14 @@ function prefersDark(): boolean {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches === true;
 }
 
+/**
+ * `?layout=card` draws the page in the shape the in-chat widget uses. It exists so the card layout
+ * can be looked at in a normal browser at a fixed height, without opening a conversation.
+ */
+function layoutFromUrl(): 'panel' | 'card' {
+  return new URLSearchParams(window.location.search).get('layout') === 'card' ? 'card' : 'panel';
+}
+
 /** Entry for the page the local hub serves (`draft-canvas-wb start`). */
 function App(): ReactElement {
   const [dark, setDark] = useState(prefersDark);
@@ -80,6 +88,7 @@ function App(): ReactElement {
     <PanelShell
       adapter={adapter}
       openHint={OPEN_HINTS}
+      layout={layoutFromUrl()}
       {...(liveUpdates !== undefined ? { liveUpdates } : {})}
       refreshIntervalMs={REFRESH_INTERVAL_MS}
       diagnostics={diagnostics}
