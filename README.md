@@ -1,5 +1,7 @@
 # Draft Canvas（WorkBuddy 版）
 
+[Draft Canvas by Xingli](https://github.com/chenzhao1221/draft-canvas) 的 WorkBuddy / CodeBuddy Code 版。
+
 在 WorkBuddy / CodeBuddy Code 的对话里直接改 AI 写的稿子。**Draft Canvas** 把草稿放进可编辑的对话卡片（MCP App），你可以把修改发回给助手，并对照新旧版本，逐处审阅改动。
 
 [安装连接器](#安装) · [查看 npm 包](https://www.npmjs.com/package/draft-canvas-workbuddy)
