@@ -4,7 +4,18 @@
 
 在 WorkBuddy / CodeBuddy Code 的对话里直接改 AI 写的稿子。**Draft Canvas** 把草稿放进可编辑的对话卡片（MCP App），你可以把修改发回给助手，并对照新旧版本，逐处审阅改动。
 
-[安装连接器](#安装) · [查看 npm 包](https://www.npmjs.com/package/draft-canvas-workbuddy)
+[下载 Release (v0.1.20)](https://github.com/chenzhao1221/draft-canvas-workbuddy/releases/tag/v0.1.20) · [安装连接器](#安装) · [Draft Canvas 项目主页](https://github.com/chenzhao1221/draft-canvas)
+
+![Draft Canvas 面板改稿与框选批注](docs/screenshots/edit-and-comment.png)
+
+<details>
+<summary>查看更多截图：逐段审阅对比 &amp; 口播分镜卡片</summary>
+
+![逐段审阅新旧版本差异](docs/screenshots/hunk-review.png)
+
+![口播分镜卡片视图](docs/screenshots/shot-list.png)
+
+</details>
 
 连接器需要 **Node.js 20+**，在 WorkBuddy 设置中添加并信任后即可使用。
 
@@ -120,10 +131,7 @@ README.md / LICENSE / NOTICE
 
 ### 包名与分发
 
-- npm 包名：`draft-canvas-workbuddy`。仓库源码与 GitHub Release 已是 v0.1.20；**npm 官方源目前最新仍是
-  0.1.1（11-28），0.1.20 的 publish 在本次发布中因 npm 鉴权失败未完成**。在有发布权限的环境里，于
-  `dist/connector` 执行 `npm publish --registry=https://registry.npmjs.org` 可把 0.1.20 发到 npm。
-  用户安装不依赖 npm 包，按上面「安装」一节的 GitHub 仓库方式即可。
+- 分发方式：最新版本 **v0.1.20** 通过仓库源码与 [GitHub Releases](https://github.com/chenzhao1221/draft-canvas-workbuddy/releases/tag/v0.1.20) 分发，用户按上方「安装」一节即可完成配置。npm 包名预留为 `draft-canvas-workbuddy`，维护者可在 `dist/connector` 目录执行 `npm publish` 同步发布。
 - 仓库：[github.com/chenzhao1221/draft-canvas-workbuddy](https://github.com/chenzhao1221/draft-canvas-workbuddy)，
   Release `v0.1.20` 附带打包产物 `draft-canvas-workbuddy-connector.zip`（仅作分发物说明，安装请按上面「安装」一节）。
 - 改包名只需改 `scripts/package-workbuddy.mjs` 的 `PACKAGE_NAME` 一处（`package.json` 的 `name`/`bin` 与
