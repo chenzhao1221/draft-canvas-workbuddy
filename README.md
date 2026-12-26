@@ -1,3 +1,5 @@
+> **【迁移公告 / MIGRATED】本仓库已归档，源码与后续维护已合并至主仓：https://github.com/chenzhao1221/draft-canvas/tree/main/packages/workbuddy**
+
 # Draft Canvas（WorkBuddy 版）
 
 [Draft Canvas by Xingli](https://github.com/chenzhao1221/draft-canvas) 的 WorkBuddy / CodeBuddy Code 版。
